@@ -502,7 +502,7 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
     final emitentes = {
       for (final d in notas) d['id']: '${d['emitenteNome'] ?? 'Emitente não informado'}'
     };
-    final registradas = resultados.where((r) => r['situacao'] == 'REGISTRADA').length;
+    final registradas = resultados.where((r) => '${r['situacao']}'.startsWith('REGISTRADA')).length;
     final outras = resultados.where((r) => r['situacao'] != 'REGISTRADA').toList();
     return showDialog<void>(
       context: context,
