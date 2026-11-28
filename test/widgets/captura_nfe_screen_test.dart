@@ -338,6 +338,37 @@ void main() {
     });
   }
 
+  testWidgets('NFS-e: liga só ela, em 360 px', (t) async {
+    final corpos = <Map<String, dynamic>>[];
+    await abrir(
+        t,
+        CapturaNfeScreen(
+          cabecalhoMobile: true,
+          buscar: (url) async => url.contains('/documentos')
+              ? _json({'temMais': false, 'itens': []})
+              : _json({
+                  'cnpjs': [
+                    {'parceiroId': 5, 'nome': 'Cliente', 'temCertificado': true,
+                     'certificadoValidade': '2099-01-01', 'ativo': true, 'cte': false, 'nfse': false},
+                  ]
+                }),
+          enviar: (_, corpo) async {
+            corpos.add(jsonDecode(corpo) as Map<String, dynamic>);
+            return _json({'ativo': true});
+          },
+        ),
+        360);
+
+    await t.tap(find.byKey(const ValueKey('nfse-5')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ligar NFS-e'));
+    await t.pumpAndSettle();
+
+    expect(corpos.single, {'parceiroId': 5, 'ativo': true, 'nfse': true});
+    expect(find.text('Busca de NFS-e ligada.'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('403 mostra falta de acesso sem tentar de novo', (t) async {
     await abrir(t, CapturaNfeScreen(buscar: (_) async => _json({}, 403)), 360);
     expect(find.textContaining('Você não tem acesso à Captura de NF-e'), findsOneWidget);
