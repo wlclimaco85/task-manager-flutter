@@ -193,15 +193,23 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
 
   // ── Ligar e desligar ─────────────────────────────────────────────────────
 
-  /// [extra] altera só a busca de CT-e ou NFS-e de um CNPJ já ativo.
+  /// Nome de cada opção de um CNPJ ativo: buscar outro documento ou copiar o XML para o GED.
+  static String _rotuloOpcao(String nome) => nome == 'GED' ? 'Arquivar XML no GED' : 'Buscar também $nome';
+
+  /// [extra] altera só uma opção de um CNPJ já ativo.
   Future<void> _alternar(_Json cnpj, bool ativo, {({String campo, String nome, bool ligar})? extra}) async {
     if (extra?.ligar ?? ativo) {
       final confirmou = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(extra == null ? 'Ativar captura de NF-e?' : 'Buscar também ${extra.nome}?'),
+          title: Text(extra == null ? 'Ativar captura de NF-e?' : '${_rotuloOpcao(extra.nome)}?'),
           content: SingleChildScrollView(
-            child: Text('${cnpj['nome']}\n\n'
+            child: Text(extra?.campo == 'ged'
+                ? '${cnpj['nome']}\n\n'
+                    'Os próximos XML completos capturados deste CNPJ passam a ser copiados para o GED, na pasta '
+                    '"XML Capturados", sem data de expiração. Os que já foram capturados não são copiados.\n\n'
+                    'Se o CNPJ for de um cliente, ele vê esses arquivos no GED dele.'
+                : '${cnpj['nome']}\n\n'
                 'O sistema passa a consultar a SEFAZ automaticamente e apenas guarda o XML recebido.\n\n'
                 'Se outro programa consultar o mesmo CNPJ com este certificado, a SEFAZ pode retornar '
                 'erro 656 (consumo indevido).'),
@@ -233,7 +241,7 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
       if (r.statusCode == 401) SessionExpiredHandler.handle();
       if (r.statusCode == 200) {
         mensagem = extra != null
-            ? 'Busca de ${extra.nome} ${extra.ligar ? 'ligada' : 'desligada'}.'
+            ? '${_rotuloOpcao(extra.nome)}: ${extra.ligar ? 'ligado' : 'desligado'}.'
             : (ativo ? 'Captura ativada.' : 'Captura desativada.');
         recarregar = true;
       } else if (r.statusCode == 403) {
@@ -756,9 +764,9 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
         ]),
       ),
       if (ativo)
-        for (final extra in const [('cte', 'CT-e'), ('nfse', 'NFS-e')])
+        for (final extra in const [('cte', 'CT-e'), ('nfse', 'NFS-e'), ('ged', 'GED')])
           Semantics(
-            label: 'Buscar também ${extra.$2} de ${c['nome']}',
+            label: '${_rotuloOpcao(extra.$2)} de ${c['nome']}',
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Switch(
                 key: ValueKey('${extra.$1}-$id'),
@@ -767,7 +775,7 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
                     ? null
                     : (v) => _alternar(c, true, extra: (campo: extra.$1, nome: extra.$2, ligar: v)),
               ),
-              Flexible(child: Text('Buscar também ${extra.$2}')),
+              Flexible(child: Text(_rotuloOpcao(extra.$2))),
             ]),
           ),
       if (_salvando.contains(id))
@@ -917,7 +925,11 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: largura >= 1100
-              ? Row(children: [Expanded(child: dados), acoes])
+              // As ações quebram linha em vez de empurrar os dados para fora do cartão.
+              ? Row(children: [
+                  Expanded(child: dados),
+                  ConstrainedBox(constraints: BoxConstraints(maxWidth: largura * 0.5), child: acoes),
+                ])
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   dados,
                   const SizedBox(height: 8),

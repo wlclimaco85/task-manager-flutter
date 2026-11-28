@@ -365,7 +365,39 @@ void main() {
     await t.pumpAndSettle();
 
     expect(corpos.single, {'parceiroId': 5, 'ativo': true, 'nfse': true});
-    expect(find.text('Busca de NFS-e ligada.'), findsOneWidget);
+    expect(find.text('Buscar também NFS-e: ligado.'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('GED: avisa que o cliente verá os arquivos antes de ligar, em 360 px', (t) async {
+    final corpos = <Map<String, dynamic>>[];
+    await abrir(
+        t,
+        CapturaNfeScreen(
+          cabecalhoMobile: true,
+          buscar: (url) async => url.contains('/documentos')
+              ? _json({'temMais': false, 'itens': []})
+              : _json({
+                  'cnpjs': [
+                    {'parceiroId': 5, 'nome': 'Cliente', 'temCertificado': true,
+                     'certificadoValidade': '2099-01-01', 'ativo': true, 'ged': false},
+                  ]
+                }),
+          enviar: (_, corpo) async {
+            corpos.add(jsonDecode(corpo) as Map<String, dynamic>);
+            return _json({'ativo': true});
+          },
+        ),
+        360);
+
+    await t.tap(find.byKey(const ValueKey('ged-5')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('ele vê esses arquivos no GED dele'), findsOneWidget);
+    expect(corpos, isEmpty);
+    await t.tap(find.text('Ligar GED'));
+    await t.pumpAndSettle();
+
+    expect(corpos.single, {'parceiroId': 5, 'ativo': true, 'ged': true});
     expect(t.takeException(), isNull);
   });
 
