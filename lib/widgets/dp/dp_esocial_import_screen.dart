@@ -1,250 +1,231 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
-import '../../services/network_caller.dart';
-import '../../utils/api_links.dart';
-import '../../utils/grid_colors.dart';
 
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import '../../services/session_expired_handler.dart';
+import '../../utils/api_links.dart';
+import '../../utils/app_logger.dart';
+import '../../utils/grid_colors.dart';
+import '../../utils/tenant_context.dart';
+import 'dp_comum.dart';
+
+const _eventos = {
+  'evtAdmissao': 'S-2200 Admissão',
+  'evtAltCadastral': 'S-2205 Alteração cadastral',
+  'evtAltContratual': 'S-2206 Alteração contratual',
+  'evtAfastTemp': 'S-2230 Afastamento temporário',
+  'evtDeslig': 'S-2299 Desligamento',
+  'evtTabCargo': 'S-1030 Tabela de cargos',
+};
+
+typedef ArquivoXml = ({String nome, List<int> bytes});
+
+/// Importa um evento do eSocial por vez. O XML segue cru para o servidor.
 class DpEsocialImportScreen extends StatefulWidget {
-  const DpEsocialImportScreen({super.key});
+  /// true quando a tela é aberta pelo menu do celular.
+  final bool cabecalhoMobile;
+
+  /// Substituíveis em teste.
+  final Future<http.Response> Function(String url, String corpo)? enviar;
+  final Future<ArquivoXml?> Function()? escolherArquivo;
+
+  const DpEsocialImportScreen({super.key, this.cabecalhoMobile = false, this.enviar, this.escolherArquivo});
 
   @override
   State<DpEsocialImportScreen> createState() => _DpEsocialImportScreenState();
 }
 
 class _DpEsocialImportScreenState extends State<DpEsocialImportScreen> {
-  final TextEditingController _xmlController = TextEditingController();
-  bool _loading = false;
+  final _campo = TextEditingController();
   Map<String, dynamic>? _resultado;
   String? _erro;
+  String? _arquivo;
+  bool _enviando = false;
 
-  Future<void> _importarXml() async {
-    final xml = _xmlController.text.trim();
-    if (xml.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cole o conteúdo XML do evento eSocial antes de importar.')),
-      );
+  @override
+  void dispose() {
+    _campo.dispose();
+    super.dispose();
+  }
+
+  static Future<ArquivoXml?> _escolherNoAparelho() async {
+    final r = await FilePicker.pickFiles(
+        type: FileType.custom, allowedExtensions: const ['xml'], withData: true);
+    final arquivo = r?.files.firstOrNull;
+    if (arquivo?.bytes == null) return null;
+    return (nome: arquivo!.name, bytes: arquivo.bytes!);
+  }
+
+  void _limpar() => setState(() {
+        _campo.clear();
+        _arquivo = null;
+        _resultado = null;
+        _erro = null;
+      });
+
+  Future<void> _selecionar() async {
+    try {
+      final arquivo = await (widget.escolherArquivo ?? _escolherNoAparelho)();
+      if (arquivo == null || !mounted) return;
+      final texto = utf8.decode(arquivo.bytes);
+      setState(() {
+        _campo.text = texto;
+        _arquivo = arquivo.nome;
+        _resultado = null;
+        _erro = null;
+      });
+    } on FormatException {
+      if (mounted) setState(() => _erro = 'Salve o arquivo em UTF-8 e selecione de novo.');
+    } catch (e, st) {
+      AppLogger.i.error('eSocial: falha ao ler o arquivo (${e.runtimeType})', st);
+      if (mounted) setState(() => _erro = 'Não foi possível ler o arquivo.');
+    }
+  }
+
+  Future<void> _importar() async {
+    final xml = _campo.text.trim();
+    // Sem evento reconhecido o servidor responde sucesso sem gravar: nem envia.
+    final tags = _eventos.keys.where((t) => RegExp('<(\\w+:)?$t[\\s>/]').hasMatch(xml)).toList();
+    if (tags.length != 1) {
+      setState(() {
+        _resultado = null;
+        _erro = tags.isEmpty
+            ? 'O XML não tem um evento suportado.'
+            : 'O XML tem mais de um evento. Importe um por vez.';
+      });
       return;
     }
-
+    final desligamento = tags.single == 'evtDeslig' ? ' O funcionário será desativado.' : '';
+    final confirmou = await dpConfirmar(
+        context,
+        'Importar ${_eventos[tags.single]}?',
+        '${_arquivo == null ? 'XML colado' : 'Arquivo $_arquivo'}. Esta importação altera o cadastro e não pode ser desfeita.$desligamento',
+        'Confirmar');
+    if (!confirmou || !mounted) return;
     setState(() {
-      _loading = true;
+      _enviando = true;
       _resultado = null;
       _erro = null;
     });
-
+    Map<String, dynamic>? resultado;
+    String? erro;
     try {
-      final res = await NetworkCaller().postRequest(
-        ApiLinks.dpEsocialImportar,
-        {'xml': xml},
-      );
-
-
-      if (res.isSuccess && res.body != null) {
-        final data = res.body!['data'];
-        setState(() {
-          _resultado = data is Map ? Map<String, dynamic>.from(data) : null;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('XML do eSocial processado com sucesso!'), backgroundColor: Colors.green),
-        );
+      final url = Uri.parse(ApiLinks.dpEsocialImportar).replace(queryParameters: {
+        'skipTenantParceiro': 'true',
+        if (TenantContext.empresaId != null) 'empresaId': '${TenantContext.empresaId}',
+        if (TenantContext.empresaId != null) 'empId': '${TenantContext.empresaId}',
+      }).toString();
+      final r = widget.enviar != null
+          ? await widget.enviar!(url, xml)
+          : await http
+              .post(Uri.parse(TenantContext.applyToUrl(url)),
+                  headers: {...TenantContext.jsonHeaders, 'Content-Type': 'application/xml; charset=utf-8'},
+                  body: utf8.encode(xml))
+              .timeout(const Duration(minutes: 2));
+      if (r.statusCode == 401) SessionExpiredHandler.handle();
+      if (r.statusCode == 200) {
+        resultado = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['data'] as Map<String, dynamic>;
       } else {
-        setState(() {
-          _erro = res.errorMessage ?? 'Erro ao processar XML do eSocial.';
-        });
+        AppLogger.i.warn('eSocial: importação recusada (${r.statusCode})');
+        erro = dpMensagemDeErro(r, 'Não foi possível importar o evento. Confira o cadastro antes de reenviar.');
       }
-    } catch (e) {
-      setState(() {
-        _erro = e.toString();
-      });
-    } finally {
-      if (mounted) setState(() => _loading = false);
+    } catch (e, st) {
+      AppLogger.i.error('eSocial: falha ao importar (${e.runtimeType})', st);
+      erro = 'Não foi possível confirmar a importação. Confira o cadastro antes de reenviar.';
     }
+    if (!mounted) return;
+    setState(() {
+      _enviando = false;
+      _resultado = resultado;
+      _erro = erro;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final margem = MediaQuery.sizeOf(context).width < 700 ? 12.0 : 20.0;
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F1),
-      appBar: AppBar(
-        title: const Text('Importação eSocial (XML)'),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Painel Esquerdo: Entrada XML
-            Expanded(
-              flex: 5,
-              child: Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.upload_file, color: GridColors.primary),
-                          SizedBox(width: 8),
-                          Text(
-                            'Conteúdo XML do Evento eSocial',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Eventos suportados: S-2200 (Admissão), S-2205 (Alteração Cadastral), S-2206 (Alteração Contratual), S-2230 (Afastamento/Férias), S-2299 (Desligamento) e S-1030 (Tabela de Cargos CBO).',
-                        style: TextStyle(fontSize: 13, color: Colors.black54),
-                      ),
-                      const SizedBox(height: 16),
-                      Expanded(
-                        child: TextField(
-                          controller: _xmlController,
-                          maxLines: null,
-                          expands: true,
-                          keyboardType: TextInputType.multiline,
-                          style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                          decoration: const InputDecoration(
-                            hintText: '<?xml version="1.0" encoding="UTF-8"?>\n<eSocial xmlns="...">\n  <evtAdmissao ...>\n  ...</evtAdmissao>\n</eSocial>',
-                            border: OutlineInputBorder(),
-                            filled: true,
-                            fillColor: Color(0xFFFAFAFA),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          ElevatedButton.icon(
-                            onPressed: _loading ? null : _importarXml,
-                            icon: _loading
-                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                : const Icon(Icons.play_arrow),
-                            label: const Text('Processar e Importar Evento'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: GridColors.primary,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              setState(() {
-                                _xmlController.clear();
-                                _resultado = null;
-                                _erro = null;
-                              });
-                            },
-                            icon: const Icon(Icons.clear),
-                            label: const Text('Limpar'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 20),
-            // Painel Direito: Preview e Resultado do Processamento
-            Expanded(
-              flex: 4,
-              child: Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.check_circle_outline, color: Colors.green),
-                          SizedBox(width: 8),
-                          Text(
-                            'Resultado da Importação',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      if (_erro != null)
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade50,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.red.shade200),
-                          ),
-                          child: Text(_erro!, style: TextStyle(color: Colors.red.shade800)),
-                        ),
-                      if (_resultado != null) ...[
-                        _buildInfoTile('Evento Identificado', _resultado!['evento']?.toString() ?? '---'),
-                        _buildInfoTile('Mensagem', _resultado!['mensagem']?.toString() ?? '---'),
-                        if (_resultado!['nome'] != null)
-                          _buildInfoTile('Funcionário', _resultado!['nome'].toString()),
-                        if (_resultado!['cpf'] != null)
-                          _buildInfoTile('CPF', _resultado!['cpf'].toString()),
-                        if (_resultado!['cargoId'] != null)
-                          _buildInfoTile('Cargo Importado', _resultado!['nomeCargo']?.toString() ?? '---'),
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.green.shade50,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.green.shade200),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.done_all, color: Colors.green),
-                              SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Dados salvos e sincronizados com o banco de dados e telas do sistema!',
-                                  style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ] else if (_erro == null) ...[
-                        const Expanded(
-                          child: Center(
-                            child: Text(
-                              'Nenhum evento processado ainda.\nCole o XML ao lado e clique em Processar.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.black45),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+      backgroundColor: GridColors.pageBackground,
+      appBar: dpCabecalho('Importar eSocial', widget.cabecalhoMobile, const []),
+      body: ListView(padding: EdgeInsets.all(margem), children: [
+        dpFaixa(Icons.info, GridColors.info, GridColors.card,
+            'Grava dados de funcionários e cargos. Eventos: ${_eventos.values.join(', ')}. Um evento por vez.'),
+        Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: _enviando ? null : _selecionar,
+            icon: const Icon(Icons.upload_file),
+            label: const Text('Selecionar arquivo XML'),
+          ),
+          if (_arquivo != null) Text(_arquivo!),
+        ]),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 240,
+          child: TextField(
+            controller: _campo,
+            enabled: !_enviando,
+            maxLines: null,
+            expands: true,
+            textAlignVertical: TextAlignVertical.top,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            // Editar o XML descarta o resultado e o nome do arquivo anterior.
+            onChanged: (_) => setState(() {
+              _arquivo = null;
+              _resultado = null;
+              _erro = null;
+            }),
+            decoration: const InputDecoration(
+                labelText: 'Ou cole o XML aqui', alignLabelWithHint: true, border: OutlineInputBorder()),
+          ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildInfoTile(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-          const SizedBox(height: 2),
-          Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-        ],
-      ),
+        const SizedBox(height: 12),
+        Wrap(spacing: 12, runSpacing: 8, children: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: _enviando || _campo.text.trim().isEmpty ? null : _importar,
+            icon: const Icon(Icons.play_arrow),
+            label: const Text('Importar'),
+          ),
+          TextButton.icon(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: _enviando ? null : _limpar,
+            icon: const Icon(Icons.clear),
+            label: const Text('Limpar'),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        if (_enviando)
+          const Center(child: CircularProgressIndicator(semanticsLabel: 'Importando evento')),
+        if (_erro != null) dpFaixaDeErro(_erro!),
+        if (_resultado != null)
+          Semantics(
+            liveRegion: true,
+            child: Card(
+              color: GridColors.card,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Row(children: [
+                    Icon(Icons.check_circle, color: GridColors.success),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('Evento processado', style: TextStyle(fontWeight: FontWeight.bold))),
+                  ]),
+                  for (final campo in const {
+                    'evento': 'Evento',
+                    'mensagem': 'Resultado',
+                    'nome': 'Funcionário',
+                    'cpf': 'CPF',
+                    'nomeCargo': 'Cargo',
+                  }.entries)
+                    if (_resultado![campo.key] != null) Text('${campo.value}: ${_resultado![campo.key]}'),
+                ]),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }

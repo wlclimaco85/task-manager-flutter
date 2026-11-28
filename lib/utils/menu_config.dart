@@ -637,6 +637,16 @@ class MenuConfig {
             icon: FontAwesomeIcons.triangleExclamation,
             screenIndex: 229),
         MenuItem(
+            id: 'folha_pagamento',
+            label: 'Folha de Pagamento',
+            icon: FontAwesomeIcons.moneyCheckDollar,
+            screenIndex: 230),
+        MenuItem(
+            id: 'importar_esocial',
+            label: 'Importar eSocial',
+            icon: FontAwesomeIcons.fileImport,
+            screenIndex: 231),
+        MenuItem(
             id: 'conta_contabil',
             label: 'Plano de Contas',
             icon: FontAwesomeIcons.tableList,

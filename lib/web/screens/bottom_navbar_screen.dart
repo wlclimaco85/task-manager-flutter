@@ -17,6 +17,8 @@ import '../../widgets/captura_nfe/captura_nfe_screen.dart';
 import '../../widgets/certidoes/certidoes_screen.dart';
 import '../../widgets/painel_certificados/painel_certificados_screen.dart';
 import '../../widgets/divergencias_fiscais/divergencias_fiscais_screen.dart';
+import '../../widgets/dp/dp_esocial_import_screen.dart';
+import '../../widgets/dp/dp_fechamento_folha_screen.dart';
 import '../../../models/alert_model.dart';
 import '../../../models/auth_utility.dart';
 import '../../../models/login_model.dart';
@@ -679,6 +681,8 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
       const CertidoesScreen(), // 227: Certidoes
       const PainelCertificadosScreen(), // 228: Certificados da carteira
       const DivergenciasFiscaisScreen(), // 229: Divergencias fiscais da carteira
+      const DpFechamentoFolhaScreen(), // 230: Folha de Pagamento
+      const DpEsocialImportScreen(), // 231: Importar eSocial
     ];
   }
 

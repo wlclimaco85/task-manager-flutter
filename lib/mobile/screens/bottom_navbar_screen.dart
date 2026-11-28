@@ -8,6 +8,8 @@ import '../../widgets/captura_nfe/captura_nfe_screen.dart';
 import '../../widgets/certidoes/certidoes_screen.dart';
 import '../../widgets/painel_certificados/painel_certificados_screen.dart';
 import '../../widgets/divergencias_fiscais/divergencias_fiscais_screen.dart';
+import '../../widgets/dp/dp_esocial_import_screen.dart';
+import '../../widgets/dp/dp_fechamento_folha_screen.dart';
 import 'package:task_manager_flutter/services/permission_service.dart';
 import 'package:task_manager_flutter/utils/string_utils.dart';
 import '../../widgets/dp/dp_dashboard_screen.dart';
@@ -279,6 +281,8 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Certidões (CND)': (menuId: 'certidoes', appScreen: null),
     'Certificados da Carteira': (menuId: 'painel_certificados', appScreen: null),
     'Divergências da Carteira': (menuId: 'divergencias_fiscais', appScreen: null),
+    'Folha de Pagamento': (menuId: 'folha_pagamento', appScreen: null),
+    'Importar eSocial': (menuId: 'importar_esocial', appScreen: null),
     'Plano de Contas': (menuId: 'conta_contabil', appScreen: null),
     'Lançamentos Contábeis': (menuId: 'lancamento_contabil', appScreen: AppScreen.lancamentoContabil),
     'Balancete': (menuId: 'balancete', appScreen: AppScreen.balancete),
@@ -473,6 +477,8 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'certidoes': 'Contábil',
     'painel_certificados': 'Contábil',
     'divergencias_fiscais': 'Contábil',
+    'folha_pagamento': 'Contábil',
+    'importar_esocial': 'Contábil',
     'conta_contabil': 'Contábil',
     'lancamento_contabil': 'Contábil',
     'balancete': 'Contábil',
@@ -1581,6 +1587,12 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         break;
       case "Diagnóstico eSocial":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const DiagnosticoEsocialScreen(cabecalhoMobile: true)));
+        break;
+      case "Importar eSocial":
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const DpEsocialImportScreen(cabecalhoMobile: true)));
+        break;
+      case "Folha de Pagamento":
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const DpFechamentoFolhaScreen(cabecalhoMobile: true)));
         break;
       case "Divergências da Carteira":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const DivergenciasFiscaisScreen(cabecalhoMobile: true)));
@@ -2789,6 +2801,8 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
             _MoreMenuAction(Icons.assignment_turned_in, 'Certidões (CND)'),
             _MoreMenuAction(Icons.badge, 'Certificados da Carteira'),
             _MoreMenuAction(Icons.rule, 'Divergências da Carteira'),
+            _MoreMenuAction(Icons.payments, 'Folha de Pagamento'),
+            _MoreMenuAction(Icons.upload_file, 'Importar eSocial'),
             _MoreMenuAction(Icons.account_tree, 'Plano de Contas'),
             _MoreMenuAction(Icons.history_edu, 'Lançamentos Contábeis'),
             _MoreMenuAction(Icons.scale, 'Balancete'),
