@@ -286,6 +286,58 @@ void main() {
     expect(find.text('Selecionar'), findsNothing);
   });
 
+  for (final largura in const [1366.0, 360.0]) {
+    testWidgets('CT-e: liga com confirmação e lista o conhecimento em ${largura.toInt()} px', (t) async {
+      final corpos = <Map<String, dynamic>>[];
+      await abrir(
+          t,
+          CapturaNfeScreen(
+            cabecalhoMobile: largura < 700,
+            buscar: (url) async => url.contains('/documentos')
+                ? _json({
+                    'temMais': false,
+                    'itens': [
+                      {
+                        'id': 7,
+                        'parceiroId': null,
+                        'nsu': '000000000000006',
+                        'tipo': 'CTE',
+                        'chave': '35261199888777000166570010000000011000000019',
+                        'emitenteNome': 'Transportadora',
+                        'valor': 150,
+                        'capturadoEm': '2026-11-27T10:00',
+                      }
+                    ]
+                  })
+                : _json({
+                    'cnpjs': [
+                      {'parceiroId': null, 'nome': 'Minha empresa', 'temCertificado': true,
+                       'certificadoValidade': '2099-01-01', 'ativo': true, 'cte': false},
+                    ]
+                  }),
+            enviar: (_, corpo) async {
+              corpos.add(jsonDecode(corpo) as Map<String, dynamic>);
+              return _json({'ativo': true});
+            },
+          ),
+          largura);
+
+      await t.tap(find.byKey(const ValueKey('cte-0')));
+      await t.pumpAndSettle();
+      expect(corpos, isEmpty);
+      await t.tap(find.text('Ligar CT-e'));
+      await t.pumpAndSettle();
+      expect(corpos.single, {'parceiroId': null, 'ativo': true, 'cte': true});
+
+      await t.tap(find.text('Documentos capturados'));
+      await t.pumpAndSettle();
+      expect(find.text('CT-e'), findsOneWidget);
+      expect(find.textContaining('Valor do serviço: R'), findsOneWidget);
+      expect(find.text('Selecionar'), findsNothing); // CT-e não tem ciência nem manifestação
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('403 mostra falta de acesso sem tentar de novo', (t) async {
     await abrir(t, CapturaNfeScreen(buscar: (_) async => _json({}, 403)), 360);
     expect(find.textContaining('Você não tem acesso à Captura de NF-e'), findsOneWidget);

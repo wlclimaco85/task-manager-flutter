@@ -36,6 +36,7 @@ const _eventos = {
 const _tipos = {
   'NOTA': ('Nota', Icons.description, GridColors.success, GridColors.successLight),
   'RESUMO': ('Resumo', Icons.short_text, GridColors.warningDark, GridColors.suggestionMedium),
+  'CTE': ('CT-e', Icons.local_shipping, GridColors.info, GridColors.card),
   'EVENTO': ('Evento', Icons.bolt, GridColors.info, GridColors.card),
   'ERRO': ('Ilegível', Icons.error, GridColors.errorDark, GridColors.errorLight),
 };
@@ -191,12 +192,13 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
 
   // ── Ligar e desligar ─────────────────────────────────────────────────────
 
-  Future<void> _alternar(_Json cnpj, bool ativo) async {
-    if (ativo) {
+  /// [cte] preenchido altera só a busca de CT-e de um CNPJ já ativo.
+  Future<void> _alternar(_Json cnpj, bool ativo, {bool? cte}) async {
+    if (cte ?? ativo) {
       final confirmou = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Ativar captura de NF-e?'),
+          title: Text(cte == null ? 'Ativar captura de NF-e?' : 'Buscar também CT-e?'),
           content: SingleChildScrollView(
             child: Text('${cnpj['nome']}\n\n'
                 'O sistema passa a consultar a SEFAZ automaticamente e apenas guarda o XML recebido.\n\n'
@@ -205,7 +207,9 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Ativar captura')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(cte == null ? 'Ativar captura' : 'Ligar CT-e')),
           ],
         ),
       );
@@ -218,7 +222,8 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
     try {
       final url = _url('/config');
       // parceiroId nulo significa a própria empresa: o corpo não pode passar pelo TenantContext.
-      final corpo = jsonEncode({'parceiroId': cnpj['parceiroId'], 'ativo': ativo});
+      final corpo = jsonEncode(
+          {'parceiroId': cnpj['parceiroId'], 'ativo': ativo, if (cte != null) 'cte': cte});
       final r = widget.enviar != null
           ? await widget.enviar!(url, corpo)
           : await http
@@ -226,7 +231,9 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
               .timeout(const Duration(minutes: 1));
       if (r.statusCode == 401) SessionExpiredHandler.handle();
       if (r.statusCode == 200) {
-        mensagem = ativo ? 'Captura ativada.' : 'Captura desativada.';
+        mensagem = cte != null
+            ? (cte ? 'Busca de CT-e ligada.' : 'Busca de CT-e desligada.')
+            : (ativo ? 'Captura ativada.' : 'Captura desativada.');
         recarregar = true;
       } else if (r.statusCode == 403) {
         mensagem = 'Você não tem permissão para alterar a captura.';
@@ -613,7 +620,7 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
           Padding(
             padding: EdgeInsets.fromLTRB(margem, margem, margem, 0),
             child: _faixa(Icons.info, GridColors.info, GridColors.card,
-                'Somente NF-e. A captura só busca e guarda o XML: não importa a nota e não altera estoque nem financeiro. Ciência e manifestação só são enviadas quando você seleciona notas e confirma.'),
+                'Busca NF-e e, se ligado no CNPJ, CT-e. A captura só guarda o XML: não importa a nota e não altera estoque nem financeiro. Ciência e manifestação (só de NF-e) são enviadas quando você seleciona notas e confirma. No CT-e, a SEFAZ guarda 3 meses e não entrega os que a própria empresa emitiu.'),
           ),
           Material(
             color: GridColors.card,
@@ -728,6 +735,8 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
           ? 'Ainda não executada'
           : 'Última execução: ${_dataHora(c['ultimaExecucao'])}'),
       SelectableText('Último resultado: ${c['ultimoResultado'] ?? 'Sem resultado'}'),
+      if (c['cte'] == true)
+        SelectableText('Último resultado do CT-e: ${c['ultimoResultadoCte'] ?? 'Sem resultado'}'),
       if (bloqueado)
         const Text('Cadastre um certificado válido para ativar a captura.',
             style: TextStyle(color: GridColors.textMuted)),
@@ -743,6 +752,18 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
           Text(ativo ? 'Captura ativa' : 'Captura inativa'),
         ]),
       ),
+      if (ativo)
+        Semantics(
+          label: 'Buscar também CT-e de ${c['nome']}',
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Switch(
+              key: ValueKey('cte-$id'),
+              value: c['cte'] == true,
+              onChanged: _salvando.contains(id) ? null : (v) => _alternar(c, true, cte: v),
+            ),
+            const Flexible(child: Text('Buscar também CT-e')),
+          ]),
+        ),
       if (_salvando.contains(id))
         const SizedBox(
             width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Salvando')),
@@ -839,7 +860,7 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
       Wrap(spacing: 12, children: [
         Text(d['valor'] == null
             ? 'Valor: —'
-            : 'Valor: ${_moeda(d['valor'])}'),
+            : '${d['tipo'] == 'CTE' ? 'Valor do serviço' : 'Valor'}: ${_moeda(d['valor'])}'),
         if (d['dhEmissao'] != null) Text('Emissão: ${_data(d['dhEmissao'])}'),
         Text('Capturado em ${_dataHora(d['capturadoEm'])}'),
         Text('NSU ${d['nsu']}'),
