@@ -115,7 +115,11 @@ class _PainelCertificadosScreenState extends State<PainelCertificadosScreen> {
           AppLogger.i.warn('Certificados da carteira: situação desconhecida ${i['situacao']}');
         }
       } else {
+        AppLogger.i.warn('Certificados da carteira: consulta recusada (${r.statusCode})');
         erro = r.statusCode == 403 ? _semAcesso : 'Não foi possível carregar os certificados.';
+        if (r.statusCode == 400) {
+          erro = '${(jsonDecode(utf8.decode(r.bodyBytes)) as _Json)['message'] ?? erro}';
+        }
       }
     } catch (e, st) {
       AppLogger.i.error('Certificados da carteira: falha ao carregar ($e)', st);

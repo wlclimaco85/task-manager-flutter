@@ -101,6 +101,15 @@ void main() {
     expect(vezes, 2);
   });
 
+  testWidgets('400 mostra a mensagem do servidor', (t) async {
+    await abrir(
+        t,
+        PainelCertificadosScreen(
+            buscar: (_) async => _json({'message': 'Selecione uma empresa.'}, 400)),
+        360);
+    expect(find.text('Selecione uma empresa.'), findsOneWidget);
+  });
+
   test('tela está no menu Contábil e no controle de acesso', () {
     final contabil = MenuConfig.groups.firstWhere((g) => g.id == 'contabil');
     expect(contabil.items.map((i) => i.id), contains('painel_certificados'));
