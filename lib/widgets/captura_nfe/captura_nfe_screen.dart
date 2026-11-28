@@ -20,6 +20,19 @@ typedef _Json = Map<String, dynamic>;
 
 const _semAcesso = 'Você não tem acesso à Captura de NF-e. Solicite ao administrador.';
 
+/// Respostas conclusivas: (nome, o que significa).
+const _eventos = {
+  'CONFIRMACAO': (
+    'Confirmação da Operação',
+    'A compra aconteceu e foi recebida. Depois dela o emitente não consegue mais cancelar a nota.'
+  ),
+  'DESCONHECIMENTO': ('Desconhecimento da Operação', 'Sua empresa não reconhece esta operação.'),
+  'NAO_REALIZADA': (
+    'Operação não Realizada',
+    'A operação era conhecida, mas não se concretizou. Exige justificativa.'
+  ),
+};
+
 const _tipos = {
   'NOTA': ('Nota', Icons.description, GridColors.success, GridColors.successLight),
   'RESUMO': ('Resumo', Icons.short_text, GridColors.warningDark, GridColors.suggestionMedium),
@@ -49,7 +62,7 @@ class CapturaNfeScreen extends StatefulWidget {
   final Future<http.Response> Function(String url)? buscar;
   final Future<http.Response> Function(String url, String corpo)? enviar;
   final Future<void> Function(String nome, Uint8List bytes)? salvar;
-  final Future<http.Response> Function(String url, String corpo)? enviarCiencia;
+  final Future<http.Response> Function(String url, String corpo)? enviarLote;
 
   const CapturaNfeScreen(
       {super.key,
@@ -57,7 +70,7 @@ class CapturaNfeScreen extends StatefulWidget {
       this.buscar,
       this.enviar,
       this.salvar,
-      this.enviarCiencia});
+      this.enviarLote});
 
   @override
   State<CapturaNfeScreen> createState() => _CapturaNfeScreenState();
@@ -80,7 +93,7 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
   bool _carregandoDocumentos = false;
   final Set<int> _baixando = {};
   final Set<int> _marcados = {};
-  bool _enviandoCiencia = false;
+  bool _enviandoLote = false;
   int _pedido = 0;
 
   @override
@@ -269,20 +282,34 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
     }
   }
 
-  // ── Ciência em lote ──────────────────────────────────────────────────────
+  // ── Manifestação em lote ─────────────────────────────────────────────────
 
   /// Limite aceito pelo servidor em cada envio.
-  static const _limiteCiencia = 20;
+  static const _limiteLote = 20;
+
+  /// Notas sem manifestação conclusiva. Trocar uma decisão é na tela de Manifestação do Destinatário.
+  bool _selecionavel(_Json d) =>
+      (d['tipo'] == 'RESUMO' || d['tipo'] == 'NOTA') && d['chave'] != null && d['manifestacao'] == null;
 
   bool _aceitaCiencia(_Json d) =>
-      d['tipo'] == 'RESUMO' && d['chave'] != null && d['cienciaRegistrada'] != true;
+      _selecionavel(d) && d['tipo'] == 'RESUMO' && d['cienciaRegistrada'] != true;
+
+  List<_Json> get _notasMarcadas =>
+      (_documentos ?? const <_Json>[]).where((d) => _marcados.contains(d['id'])).toList();
 
   void _marcarVarios() => setState(() {
-        for (final d in (_documentos ?? const <_Json>[]).where(_aceitaCiencia)) {
-          if (_marcados.length >= _limiteCiencia) break;
+        for (final d in (_documentos ?? const <_Json>[]).where(_selecionavel)) {
+          if (_marcados.length >= _limiteLote) break;
           _marcados.add(d['id'] as int);
         }
       });
+
+  String _descricao(_Json d) {
+    final chave = '${d['chave']}';
+    final numero = chave.length == 44 ? ' — NF-e ${int.tryParse(chave.substring(25, 34)) ?? ''}' : '';
+    return '${d['emitenteNome'] ?? 'Emitente não informado'}$numero'
+        '${d['valor'] == null ? '' : ' — ${_moeda(d['valor'])}'}';
+  }
 
   /// Ciência vai para a SEFAZ e não tem como desfazer: exige leitura e confirmação.
   Future<bool> _confirmarCiencia(List<_Json> notas) async {
@@ -302,9 +329,7 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
                     'conclusiva (confirmação, desconhecimento ou operação não realizada) '
                     'dentro do prazo legal.'),
                 const SizedBox(height: 12),
-                for (final d in notas)
-                  Text('• ${d['emitenteNome'] ?? 'Emitente não informado'}'
-                      '${d['valor'] == null ? '' : ' — ${_moeda(d['valor'])}'}'),
+                for (final d in notas) Text('• ${_descricao(d)}'),
                 const SizedBox(height: 8),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
@@ -328,19 +353,121 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
     return confirmou == true;
   }
 
+  /// Devolve o evento e a justificativa, ou null se o usuário desistir. Nada vem pré-selecionado.
+  Future<({String evento, String? justificativa})?> _escolherManifestacao(List<_Json> notas) {
+    String? evento;
+    var justificativa = '';
+    var li = false;
+    return showDialog<({String evento, String? justificativa})>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => StatefulBuilder(builder: (context, atualizar) {
+        final exige = evento == 'NAO_REALIZADA';
+        final motivo = justificativa.trim().replaceAll(RegExp(r'\s+'), ' ');
+        final pronto = evento != null && li && (!exige || motivo.length >= 15);
+        return AlertDialog(
+          title: Text('Manifestar ${notas.length} nota(s) na SEFAZ'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('A mesma resposta vale para todas as notas abaixo. O evento fica '
+                    'registrado na SEFAZ, o emitente pode vê-lo e não há como apagá-lo.'),
+                const SizedBox(height: 12),
+                for (final d in notas) Text('• ${_descricao(d)}'),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final e in _eventos.entries)
+                    ChoiceChip(
+                      label: Text(e.value.$1),
+                      selected: evento == e.key,
+                      // Trocar o evento obriga a conferir de novo.
+                      onSelected: (_) => atualizar(() {
+                        evento = e.key;
+                        li = false;
+                      }),
+                    ),
+                ]),
+                if (evento != null) ...[
+                  const SizedBox(height: 8),
+                  Text(_eventos[evento]!.$2),
+                ],
+                if (exige) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    initialValue: justificativa,
+                    maxLength: 255,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                        labelText: 'Justificativa (mínimo 15 caracteres)',
+                        border: OutlineInputBorder()),
+                    onChanged: (v) => atualizar(() {
+                      justificativa = v;
+                      li = false;
+                    }),
+                  ),
+                ],
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('Conferi as notas e a resposta escolhida'),
+                  value: li,
+                  onChanged: evento == null ? null : (v) => atualizar(() => li = v ?? false),
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+            FilledButton(
+                onPressed: pronto
+                    ? () => Navigator.pop(
+                        context, (evento: evento!, justificativa: exige ? motivo : null))
+                    : null,
+                child: const Text('Enviar manifestação')),
+          ],
+        );
+      }),
+    );
+  }
+
   Future<void> _darCiencia() async {
-    final notas = (_documentos ?? const <_Json>[]).where((d) => _marcados.contains(d['id'])).toList();
-    if (notas.isEmpty || _enviandoCiencia) return;
+    final notas = _notasMarcadas.where(_aceitaCiencia).toList();
+    if (notas.isEmpty || _enviandoLote) return;
     if (!await _confirmarCiencia(notas) || !mounted) return;
-    setState(() => _enviandoCiencia = true);
+    await _enviarLote('/ciencia', {'ids': [for (final d in notas) d['id']]}, notas,
+        'Resultado da ciência', 'Você não tem permissão para dar ciência.',
+        'O XML completo chega em uma próxima captura, com o CNPJ ativo.');
+  }
+
+  Future<void> _manifestar() async {
+    final notas = _notasMarcadas;
+    if (notas.isEmpty || _enviandoLote) return;
+    final escolha = await _escolherManifestacao(notas);
+    if (escolha == null || !mounted) return;
+    await _enviarLote(
+        '/manifestacao',
+        {
+          'ids': [for (final d in notas) d['id']],
+          'evento': escolha.evento,
+          'justificativa': escolha.justificativa,
+        },
+        notas,
+        'Resultado: ${_eventos[escolha.evento]!.$1}',
+        'Você não tem permissão para manifestar.');
+  }
+
+  Future<void> _enviarLote(String caminho, _Json pedido, List<_Json> notas, String titulo,
+      String semPermissao, [String? aposRegistro]) async {
+    setState(() => _enviandoLote = true);
     const semResposta = 'Não foi possível confirmar o resultado. Atualize a lista antes de repetir.';
     String? falha = semResposta;
     List<_Json> resultados = const [];
     try {
-      final url = _url('/ciencia');
-      final corpo = jsonEncode({'ids': [for (final d in notas) d['id']]});
-      final r = widget.enviarCiencia != null
-          ? await widget.enviarCiencia!(url, corpo)
+      final url = _url(caminho);
+      final corpo = jsonEncode(pedido);
+      final r = widget.enviarLote != null
+          ? await widget.enviarLote!(url, corpo)
           : await http
               .post(Uri.parse(url), headers: TenantContext.jsonHeaders, body: corpo)
               .timeout(const Duration(minutes: 5));
@@ -350,27 +477,28 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
             ((jsonDecode(utf8.decode(r.bodyBytes)) as _Json)['resultados'] as List).cast<_Json>();
         falha = null;
       } else if (r.statusCode == 403) {
-        falha = 'Você não tem permissão para dar ciência.';
+        falha = semPermissao;
       } else if (r.statusCode == 400 || r.statusCode == 404) {
         final json = jsonDecode(utf8.decode(r.bodyBytes));
         falha = '${json['message'] ?? json['mensagem'] ?? semResposta}';
       } else {
-        AppLogger.i.warn('Captura de NF-e: ciência recusada (${r.statusCode})');
+        AppLogger.i.warn('Captura de NF-e: envio $caminho recusado (${r.statusCode})');
       }
     } catch (e, st) {
-      AppLogger.i.error('Captura de NF-e: falha ao enviar a ciência ($e)', st);
+      AppLogger.i.error('Captura de NF-e: falha no envio $caminho ($e)', st);
     }
     if (!mounted) return;
-    setState(() => _enviandoCiencia = false);
+    setState(() => _enviandoLote = false);
     if (falha != null) {
       _avisar(falha);
     } else {
-      await _mostrarResultado(notas, resultados);
+      await _mostrarResultado(notas, resultados, titulo, aposRegistro);
     }
     if (mounted) await _carregarDocumentos();
   }
 
-  Future<void> _mostrarResultado(List<_Json> notas, List<_Json> resultados) {
+  Future<void> _mostrarResultado(
+      List<_Json> notas, List<_Json> resultados, String titulo, String? aposRegistro) {
     final emitentes = {
       for (final d in notas) d['id']: '${d['emitenteNome'] ?? 'Emitente não informado'}'
     };
@@ -379,14 +507,13 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Resultado da ciência'),
+        title: Text(titulo),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('$registradas de ${resultados.length} registrada(s) na SEFAZ.'),
-              if (registradas > 0)
-                const Text('O XML completo chega em uma próxima captura, com o CNPJ ativo.'),
+              if (registradas > 0 && aposRegistro != null) Text(aposRegistro),
               for (final r in outras)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -400,49 +527,58 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
     );
   }
 
-  Widget _barraCiencia(double margem) => Material(
-        color: GridColors.card,
-        elevation: 4,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: margem, vertical: 8),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(_enviandoCiencia
-                    ? 'Enviando à SEFAZ. Pode levar alguns minutos.'
-                    : '${_marcados.length} selecionado(s), máximo $_limiteCiencia'),
-                if (_enviandoCiencia)
-                  const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
-                else ...[
-                  TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-                    onPressed: _marcarVarios,
-                    child: const Text('Selecionar da lista'),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-                    onPressed: () => setState(_marcados.clear),
-                    child: const Text('Limpar seleção'),
-                  ),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                    onPressed: _darCiencia,
-                    icon: const Icon(Icons.fact_check),
-                    label: Text('Dar ciência (${_marcados.length})'),
-                  ),
-                ],
+  Widget _barraLote(double margem) {
+    final paraCiencia = _notasMarcadas.where(_aceitaCiencia).length;
+    return Material(
+      color: GridColors.card,
+      elevation: 4,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: margem, vertical: 8),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(_enviandoLote
+                  ? 'Enviando à SEFAZ. Pode levar alguns minutos.'
+                  : '${_marcados.length} selecionado(s), máximo $_limiteLote'),
+              if (_enviandoLote)
+                const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
+              else ...[
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                  onPressed: _marcarVarios,
+                  child: const Text('Selecionar da lista'),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                  onPressed: () => setState(_marcados.clear),
+                  child: const Text('Limpar seleção'),
+                ),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                  onPressed: paraCiencia == 0 ? null : _darCiencia,
+                  icon: const Icon(Icons.visibility),
+                  label: Text('Dar ciência ($paraCiencia)'),
+                ),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                  onPressed: _manifestar,
+                  icon: const Icon(Icons.fact_check),
+                  label: Text('Manifestar (${_marcados.length})'),
+                ),
               ],
-            ),
+            ],
           ),
         ),
-      );
+      ),
+    );
+  }
 
   // ── Tela ─────────────────────────────────────────────────────────────────
 
@@ -477,7 +613,7 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
           Padding(
             padding: EdgeInsets.fromLTRB(margem, margem, margem, 0),
             child: _faixa(Icons.info, GridColors.info, GridColors.card,
-                'Somente NF-e. A captura só busca e guarda o XML: não importa a nota e não altera estoque nem financeiro. A ciência só é enviada quando você seleciona resumos e confirma.'),
+                'Somente NF-e. A captura só busca e guarda o XML: não importa a nota e não altera estoque nem financeiro. Ciência e manifestação só são enviadas quando você seleciona notas e confirma.'),
           ),
           Material(
             color: GridColors.card,
@@ -493,7 +629,7 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
               _abaCnpjs(largura, margem),
               Column(children: [
                 Expanded(child: _abaDocumentos(largura, margem)),
-                if (_marcados.isNotEmpty || _enviandoCiencia) _barraCiencia(margem),
+                if (_marcados.isNotEmpty || _enviandoLote) _barraLote(margem),
               ]),
             ]),
           ),
@@ -709,7 +845,11 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
         Text('NSU ${d['nsu']}'),
       ]),
       if (d['chave'] != null) SelectableText('Chave: ${d['chave']}'),
-      if (resumo && d['cienciaRegistrada'] == true) ...[
+      if (_eventos[d['manifestacao']] != null) ...[
+        const SizedBox(height: 4),
+        _selo(Icons.fact_check, GridColors.success, GridColors.successLight,
+            'Registrado: ${_eventos[d['manifestacao']]!.$1}'),
+      ] else if (resumo && d['cienciaRegistrada'] == true) ...[
         const SizedBox(height: 4),
         _selo(Icons.fact_check, GridColors.success, GridColors.successLight, 'Ciência registrada'),
         const Text('O XML completo chega em uma próxima captura, com o CNPJ ativo.',
@@ -717,14 +857,14 @@ class _CapturaNfeScreenState extends State<CapturaNfeScreen> with SingleTickerPr
       ] else if (resumo)
         const Text('A SEFAZ enviou apenas o resumo. Dê ciência para liberar o XML completo.',
             style: TextStyle(color: GridColors.textMuted)),
-      if (_aceitaCiencia(d))
+      if (_selecionavel(d))
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
-          title: const Text('Selecionar para ciência'),
+          title: const Text('Selecionar'),
           value: _marcados.contains(id),
-          onChanged: _enviandoCiencia ||
-                  (!_marcados.contains(id) && _marcados.length >= _limiteCiencia)
+          onChanged: _enviandoLote ||
+                  (!_marcados.contains(id) && _marcados.length >= _limiteLote)
               ? null
               : (v) => setState(() => v == true ? _marcados.add(id) : _marcados.remove(id)),
         ),

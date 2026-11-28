@@ -121,7 +121,7 @@ void main() {
           t,
           CapturaNfeScreen(
             buscar: servidor,
-            enviarCiencia: (url, corpo) async {
+            enviarLote: (url, corpo) async {
               expect(url, contains('/api/captura-dfe/ciencia'));
               corpos.add(jsonDecode(corpo) as Map<String, dynamic>);
               return _json({
@@ -136,7 +136,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.textContaining('Dar ciência ('), findsNothing);
 
-      await t.tap(find.text('Selecionar para ciência'));
+      await t.tap(find.text('Selecionar'));
       await t.pumpAndSettle();
       await t.tap(find.text('Dar ciência (1)'));
       await t.pumpAndSettle();
@@ -170,14 +170,14 @@ void main() {
         t,
         CapturaNfeScreen(
           buscar: servidor,
-          enviarCiencia: (_, __) async {
+          enviarLote: (_, __) async {
             envios++;
             throw Exception('sem rede');
           },
         ));
     await t.tap(find.text('Documentos capturados'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Selecionar para ciência'));
+    await t.tap(find.text('Selecionar'));
     await t.pumpAndSettle();
 
     await t.tap(find.text('Dar ciência (1)'));
@@ -194,6 +194,96 @@ void main() {
     await t.pumpAndSettle();
     expect(envios, 1);
     expect(find.textContaining('Atualize a lista antes de repetir'), findsOneWidget);
+  });
+
+  for (final largura in const [1366.0, 360.0]) {
+    testWidgets('manifestação exige evento, justificativa e conferência em ${largura.toInt()} px',
+        (t) async {
+      final corpos = <Map<String, dynamic>>[];
+      await abrir(
+          t,
+          CapturaNfeScreen(
+            buscar: servidor,
+            enviarLote: (url, corpo) async {
+              expect(url, contains('/api/captura-dfe/manifestacao'));
+              corpos.add(jsonDecode(corpo) as Map<String, dynamic>);
+              return _json({
+                'resultados': [
+                  {'id': 1, 'situacao': 'REGISTRADA', 'mensagem': 'Evento registrado na SEFAZ.'}
+                ]
+              });
+            },
+          ),
+          largura);
+      await t.tap(find.text('Documentos capturados'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Selecionar'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Manifestar (1)'));
+      await t.pumpAndSettle();
+
+      bool podeEnviar() =>
+          t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Enviar manifestação')).onPressed !=
+          null;
+      Future<void> tocar(String texto) async {
+        await t.ensureVisible(find.text(texto));
+        await t.pumpAndSettle();
+        await t.tap(find.text(texto));
+        await t.pumpAndSettle();
+      }
+
+      const conferi = 'Conferi as notas e a resposta escolhida';
+      await tocar(conferi); // sem evento não marca
+      expect(podeEnviar(), isFalse);
+      await tocar('Confirmação da Operação');
+      await tocar(conferi);
+      expect(podeEnviar(), isTrue);
+      await tocar('Operação não Realizada'); // trocar o evento desmarca
+      expect(podeEnviar(), isFalse);
+      await t.enterText(find.byType(TextFormField), 'curta');
+      await tocar(conferi);
+      expect(podeEnviar(), isFalse);
+      await t.enterText(find.byType(TextFormField), 'Mercadoria nunca foi entregue');
+      await t.pumpAndSettle();
+      expect(podeEnviar(), isFalse); // mudou o texto: confere de novo
+      await tocar(conferi);
+      expect(corpos, isEmpty);
+      await t.tap(find.text('Enviar manifestação'));
+      await t.pumpAndSettle();
+
+      expect(corpos.single, {
+        'ids': [1],
+        'evento': 'NAO_REALIZADA',
+        'justificativa': 'Mercadoria nunca foi entregue',
+      });
+      expect(find.text('1 de 1 registrada(s) na SEFAZ.'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('nota já manifestada mostra o registro e não pode ser selecionada', (t) async {
+    await abrir(
+        t,
+        CapturaNfeScreen(buscar: (url) async {
+          if (!url.contains('/documentos')) return servidor(url);
+          return _json({
+            'temMais': false,
+            'itens': [
+              {
+                'id': 9,
+                'nsu': '1',
+                'tipo': 'NOTA',
+                'chave': '35261111222333000181550010000000011000000010',
+                'manifestacao': 'DESCONHECIMENTO',
+                'capturadoEm': '2026-11-27T10:00',
+              }
+            ]
+          });
+        }));
+    await t.tap(find.text('Documentos capturados'));
+    await t.pumpAndSettle();
+    expect(find.text('Registrado: Desconhecimento da Operação'), findsOneWidget);
+    expect(find.text('Selecionar'), findsNothing);
   });
 
   testWidgets('403 mostra falta de acesso sem tentar de novo', (t) async {
