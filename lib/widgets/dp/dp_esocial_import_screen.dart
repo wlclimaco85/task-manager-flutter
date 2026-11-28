@@ -126,7 +126,8 @@ class _DpEsocialImportScreenState extends State<DpEsocialImportScreen> {
               .timeout(const Duration(minutes: 2));
       if (r.statusCode == 401) SessionExpiredHandler.handle();
       if (r.statusCode == 200) {
-        resultado = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['data'] as Map<String, dynamic>;
+        // Sem detalhes na resposta continua sendo sucesso: avisar falha levaria a reenviar.
+        resultado = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['data'] as Map<String, dynamic>? ?? {};
       } else {
         AppLogger.i.warn('eSocial: importação recusada (${r.statusCode})');
         erro = dpMensagemDeErro(r, 'Não foi possível importar o evento. Confira o cadastro antes de reenviar.');
