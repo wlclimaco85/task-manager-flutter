@@ -88,6 +88,13 @@ class _EscrituracaoDetalheScreenState extends State<EscrituracaoDetalheScreen> {
     }
   }
 
+  bool _soInconsistentes = false;
+
+  int get _inconsistentes => _itens.where((i) => i.status != 'OK').length;
+
+  List<ItemEscrituracao> get _visiveis =>
+      _soInconsistentes ? _itens.where((i) => i.status != 'OK').toList() : _itens;
+
   Future<void> _fechar() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -251,32 +258,44 @@ class _EscrituracaoDetalheScreenState extends State<EscrituracaoDetalheScreen> {
                       const Divider(height: 1),
                       Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Row(
+                        child: Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            const Icon(Icons.list, size: 20),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Itens (${_itens.length})',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.list, size: 20),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Itens (${_itens.length})',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
+                            ]),
+                            if (_inconsistentes > 0 || _soInconsistentes)
+                              FilterChip(
+                                avatar: const Icon(Icons.warning, size: 18, color: GridColors.errorDark),
+                                label: Text('Só inconsistentes ($_inconsistentes)'),
+                                selected: _soInconsistentes,
+                                onSelected: (v) => setState(() => _soInconsistentes = v),
+                              ),
                           ],
                         ),
                       ),
                       Expanded(
-                        child: _itens.isEmpty
+                        child: _visiveis.isEmpty
                             ? const Center(
                                 child: Text('Nenhum item encontrado.',
                                     style: TextStyle(color: GridColors.neutral)),
                               )
                             : ListView.separated(
-                                itemCount: _itens.length,
+                                itemCount: _visiveis.length,
                                 separatorBuilder: (_, __) =>
                                     const Divider(height: 1, indent: 16),
                                 itemBuilder: (_, i) =>
-                                    _buildItemCard(_itens[i]),
+                                    _buildItemCard(_visiveis[i]),
                               ),
                       ),
                     ],

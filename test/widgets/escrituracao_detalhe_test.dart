@@ -60,6 +60,37 @@ void main() {
     });
   }
 
+  for (final largura in const [1366.0, 360.0]) {
+    testWidgets('filtra só os itens inconsistentes em ${largura.toInt()} px', (t) async {
+      t.view.physicalSize = Size(largura, 1600);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await http.runWithClient(() async {
+        await t.pumpWidget(MaterialApp(
+            home: EscrituracaoDetalheScreen(
+                escrituracao: _esc('ABERTO'), cabecalhoMobile: largura < 700)));
+        await t.pumpAndSettle();
+      },
+          () => MockClient((_) async => _json([
+                {'id': 1, 'escrituracaoId': 1, 'status': 'OK', 'cfop': '1102'},
+                {
+                  'id': 2,
+                  'escrituracaoId': 1,
+                  'status': 'INCONSISTENTE',
+                  'cfop': '5102',
+                  'inconsistencia': 'CFOP de saída em nota de entrada: confira a conversão',
+                },
+              ])));
+      expect(find.text('Itens (2)'), findsOneWidget);
+      expect(find.textContaining('CFOP: 1102'), findsOneWidget);
+      await t.tap(find.text('Só inconsistentes (1)'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('CFOP: 1102'), findsNothing);
+      expect(find.textContaining('confira a conversão'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   test('recusa do servidor não vira escrituração vazia', () async {
     await expectLater(
       http.runWithClient(() => EscrituracaoFiscalService().fechar(1),
