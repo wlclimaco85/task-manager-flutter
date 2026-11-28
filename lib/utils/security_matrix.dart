@@ -1013,6 +1013,7 @@ class ModuloAccess {
     'controle_obrigacoes': 'Contábil',
     'captura_nfe': 'Contábil',
     'certidoes': 'Contábil',
+    'painel_certificados': 'Contábil',
     'conta_contabil': 'Contábil',
     'lancamento_contabil': 'Contábil',
     'balancete': 'Contábil',

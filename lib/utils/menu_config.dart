@@ -627,6 +627,11 @@ class MenuConfig {
             icon: FontAwesomeIcons.fileCircleCheck,
             screenIndex: 227),
         MenuItem(
+            id: 'painel_certificados',
+            label: 'Certificados da Carteira',
+            icon: FontAwesomeIcons.idCard,
+            screenIndex: 228),
+        MenuItem(
             id: 'conta_contabil',
             label: 'Plano de Contas',
             icon: FontAwesomeIcons.tableList,
