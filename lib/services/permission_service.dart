@@ -140,6 +140,7 @@ class PermissionService {
     'captura_nfe': 'captura_nfe',
     'certidoes': 'certidoes',
     'painel_certificados': 'painel_certificados',
+    'divergencias_fiscais': 'divergencias_fiscais',
     'agendamento_nfe': 'AgendamentoNFeRecorrente',
     // Bug de producao (2026-09-16, ver bugs.md): telas criadas sem entrada
     // aqui nunca aparecem em Controle de Acesso (RolePermissionCatalog

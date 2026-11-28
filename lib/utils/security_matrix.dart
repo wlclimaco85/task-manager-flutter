@@ -1014,6 +1014,7 @@ class ModuloAccess {
     'captura_nfe': 'Contábil',
     'certidoes': 'Contábil',
     'painel_certificados': 'Contábil',
+    'divergencias_fiscais': 'Contábil',
     'conta_contabil': 'Contábil',
     'lancamento_contabil': 'Contábil',
     'balancete': 'Contábil',

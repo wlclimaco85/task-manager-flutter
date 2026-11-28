@@ -1700,6 +1700,7 @@ class _EndpointsTestTabState extends State<_EndpointsTestTab> {
     '/api/captura-dfe',
     '/api/certidoes',
     '/api/painel-certificados',
+    '/api/divergencias-fiscais',
     '/api/gestao-xml/lote/clientes',
     '/api/dashboard/painel-clientes',
     '/api/dashboard/calendario-tributario',

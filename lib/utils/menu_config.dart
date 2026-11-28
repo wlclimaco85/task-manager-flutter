@@ -632,6 +632,11 @@ class MenuConfig {
             icon: FontAwesomeIcons.idCard,
             screenIndex: 228),
         MenuItem(
+            id: 'divergencias_fiscais',
+            label: 'Divergências da Carteira',
+            icon: FontAwesomeIcons.triangleExclamation,
+            screenIndex: 229),
+        MenuItem(
             id: 'conta_contabil',
             label: 'Plano de Contas',
             icon: FontAwesomeIcons.tableList,

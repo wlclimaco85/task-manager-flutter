@@ -15,6 +15,7 @@ import '../../widgets/controle_obrigacoes/controle_obrigacoes_screen.dart';
 import '../../widgets/captura_nfe/captura_nfe_screen.dart';
 import '../../widgets/certidoes/certidoes_screen.dart';
 import '../../widgets/painel_certificados/painel_certificados_screen.dart';
+import '../../widgets/divergencias_fiscais/divergencias_fiscais_screen.dart';
 import '../../../models/alert_model.dart';
 import '../../../models/auth_utility.dart';
 import '../../../models/login_model.dart';
@@ -652,6 +653,7 @@ class _WindowsBottomNavBarScreenState extends State<WindowsBottomNavBarScreen> {
       const CapturaNfeScreen(), // 226: Captura de NF-e
       const CertidoesScreen(), // 227: Certidoes
       const PainelCertificadosScreen(), // 228: Certificados da carteira
+      const DivergenciasFiscaisScreen(), // 229: Divergencias fiscais da carteira
       ];
 
   String get userName {

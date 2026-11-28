@@ -7,6 +7,7 @@ import '../../widgets/controle_obrigacoes/controle_obrigacoes_screen.dart';
 import '../../widgets/captura_nfe/captura_nfe_screen.dart';
 import '../../widgets/certidoes/certidoes_screen.dart';
 import '../../widgets/painel_certificados/painel_certificados_screen.dart';
+import '../../widgets/divergencias_fiscais/divergencias_fiscais_screen.dart';
 import 'package:task_manager_flutter/services/permission_service.dart';
 import 'package:task_manager_flutter/utils/string_utils.dart';
 import '../../widgets/dp/dp_dashboard_screen.dart';
@@ -277,6 +278,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Captura de NF-e': (menuId: 'captura_nfe', appScreen: null),
     'Certidões (CND)': (menuId: 'certidoes', appScreen: null),
     'Certificados da Carteira': (menuId: 'painel_certificados', appScreen: null),
+    'Divergências da Carteira': (menuId: 'divergencias_fiscais', appScreen: null),
     'Plano de Contas': (menuId: 'conta_contabil', appScreen: null),
     'Lançamentos Contábeis': (menuId: 'lancamento_contabil', appScreen: AppScreen.lancamentoContabil),
     'Balancete': (menuId: 'balancete', appScreen: AppScreen.balancete),
@@ -470,6 +472,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'captura_nfe': 'Contábil',
     'certidoes': 'Contábil',
     'painel_certificados': 'Contábil',
+    'divergencias_fiscais': 'Contábil',
     'conta_contabil': 'Contábil',
     'lancamento_contabil': 'Contábil',
     'balancete': 'Contábil',
@@ -1578,6 +1581,9 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         break;
       case "Diagnóstico eSocial":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const DiagnosticoEsocialScreen(cabecalhoMobile: true)));
+        break;
+      case "Divergências da Carteira":
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const DivergenciasFiscaisScreen(cabecalhoMobile: true)));
         break;
       case "Certificados da Carteira":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const PainelCertificadosScreen(cabecalhoMobile: true)));
@@ -2782,6 +2788,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
             _MoreMenuAction(Icons.cloud_download, 'Captura de NF-e'),
             _MoreMenuAction(Icons.assignment_turned_in, 'Certidões (CND)'),
             _MoreMenuAction(Icons.badge, 'Certificados da Carteira'),
+            _MoreMenuAction(Icons.rule, 'Divergências da Carteira'),
             _MoreMenuAction(Icons.account_tree, 'Plano de Contas'),
             _MoreMenuAction(Icons.history_edu, 'Lançamentos Contábeis'),
             _MoreMenuAction(Icons.scale, 'Balancete'),
