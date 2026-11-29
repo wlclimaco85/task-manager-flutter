@@ -90,7 +90,19 @@ class _ExportarExcelDialogState extends State<ExportarExcelDialog> {
               {...widget.filtros, 'nivel': _nivel, 'colunas': _escolhidas.join(',')}))
           .timeout(const Duration(minutes: 3));
       if (r.statusCode == 200 && r.bodyBytes.isNotEmpty) {
-        await widget.salvar(r);
+        try {
+          await widget.salvar(r);
+        } catch (e, st) {
+          // O servidor gerou: dizer que não gerou levaria a repetir sem necessidade.
+          AppLogger.i.error('Excel das notas: falha ao salvar ou compartilhar ($e)', st);
+          if (mounted) {
+            setState(() {
+              _gerando = false;
+              _erro = 'O Excel foi gerado, mas não deu para salvar ou compartilhar. Confira a pasta de downloads.';
+            });
+          }
+          return;
+        }
         if (mounted) Navigator.pop(context, true);
         return;
       }
