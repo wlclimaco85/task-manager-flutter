@@ -1017,6 +1017,7 @@ class ModuloAccess {
     'divergencias_fiscais': 'Contábil',
     'folha_pagamento': 'Contábil',
     'importar_esocial': 'Contábil',
+    'webhooks': 'Contábil',
     'conta_contabil': 'Contábil',
     'lancamento_contabil': 'Contábil',
     'balancete': 'Contábil',

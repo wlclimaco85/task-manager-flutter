@@ -18,6 +18,7 @@ import '../../widgets/certidoes/certidoes_screen.dart';
 import '../../widgets/painel_certificados/painel_certificados_screen.dart';
 import '../../widgets/divergencias_fiscais/divergencias_fiscais_screen.dart';
 import '../../widgets/dp/dp_esocial_import_screen.dart';
+import '../../widgets/avisos_externos/avisos_externos_screen.dart';
 import '../../widgets/dp/dp_fechamento_folha_screen.dart';
 import '../../../models/alert_model.dart';
 import '../../../models/auth_utility.dart';
@@ -683,6 +684,7 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
       const DivergenciasFiscaisScreen(), // 229: Divergencias fiscais da carteira
       const DpFechamentoFolhaScreen(), // 230: Folha de Pagamento
       const DpEsocialImportScreen(), // 231: Importar eSocial
+      const AvisosExternosScreen(), // 232: Avisos para sistemas
     ];
   }
 

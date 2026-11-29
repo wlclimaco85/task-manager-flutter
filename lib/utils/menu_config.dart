@@ -647,6 +647,11 @@ class MenuConfig {
             icon: FontAwesomeIcons.fileImport,
             screenIndex: 231),
         MenuItem(
+            id: 'webhooks',
+            label: 'Avisos para Sistemas',
+            icon: FontAwesomeIcons.towerBroadcast,
+            screenIndex: 232),
+        MenuItem(
             id: 'conta_contabil',
             label: 'Plano de Contas',
             icon: FontAwesomeIcons.tableList,

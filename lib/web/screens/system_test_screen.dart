@@ -1703,6 +1703,7 @@ class _EndpointsTestTabState extends State<_EndpointsTestTab> {
     '/api/divergencias-fiscais',
     '/api/gestao-xml/excel/colunas',
     '/api/dp/esocial/importar',
+    '/api/webhooks',
     '/api/dp/folha/competencias',
     '/api/gestao-xml/lote/clientes',
     '/api/dashboard/painel-clientes',
