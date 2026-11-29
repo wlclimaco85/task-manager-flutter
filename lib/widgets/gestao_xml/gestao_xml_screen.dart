@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'exportar_excel_dialog.dart';
 import 'exportar_xml_dialog.dart';
 
 import '../../services/session_expired_handler.dart';
@@ -83,12 +84,9 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
         ...extras,
       }).toString();
 
-  Future<void> _carregar() async {
-    final pedido = ++_pedido;
-    setState(() => _carregando = true);
+  Map<String, String> get _filtrosDaTela {
     final iso = DateFormat('yyyy-MM-dd');
-    final url = _url('/api/gestao-xml', {
-      'pagina': '$_pagina',
+    return {
       if (_clienteId != null) 'clienteId': '$_clienteId',
       if (_filtroStatus != null) 'status': _filtroStatus!,
       if (_tipo != null) 'tipo': _tipo!,
@@ -96,7 +94,13 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
       if (_periodo != null) 'fim': iso.format(_periodo!.end),
       if (_busca.text.trim().isNotEmpty) 'busca': _busca.text.trim(),
       if (_somenteSemXml) 'somenteSemXml': 'true',
-    });
+    };
+  }
+
+  Future<void> _carregar() async {
+    final pedido = ++_pedido;
+    setState(() => _carregando = true);
+    final url = _url('/api/gestao-xml', {'pagina': '$_pagina', ..._filtrosDaTela});
     try {
       final r = await (widget.buscar ?? TenantContext.get)(url);
       if (!mounted || pedido != _pedido) return;
@@ -196,6 +200,19 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
         ),
       );
 
+  void _exportarExcel() => showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ExportarExcelDialog(
+          url: _url,
+          buscar: widget.buscar ?? TenantContext.get,
+          filtros: _filtrosDaTela,
+          salvar: (r) => _salvarZip('notas.xlsx', r.bodyBytes),
+        ),
+      ).then((gerou) {
+        if (gerou == true && mounted) _mensagem('Excel gerado.');
+      });
+
   List<_Json> _lista(String chave) => ((_dados?[chave] as List?) ?? const []).cast<_Json>();
 
   static bool _temXml(_Json n) => n['xmlAutorizado'] == true || n['xmlAssinado'] == true;
@@ -289,12 +306,20 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                      onPressed: _exportarPorPeriodo,
-                      icon: const Icon(Icons.date_range),
-                      label: const Text('Exportar por período'),
-                    ),
+                    child: Wrap(spacing: 8, runSpacing: 8, children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                        onPressed: _exportarPorPeriodo,
+                        icon: const Icon(Icons.date_range),
+                        label: const Text('Exportar por período'),
+                      ),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                        onPressed: _exportarExcel,
+                        icon: const Icon(Icons.table_view),
+                        label: const Text('Exportar Excel'),
+                      ),
+                    ]),
                   ),
                 ),
                 if (_erro != null)
