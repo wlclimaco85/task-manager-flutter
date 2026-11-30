@@ -1,0 +1,148 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:task_manager_flutter/widgets/sped_fiscal/sped_fiscal_screen.dart';
+
+http.Response _json(Object corpo, [int status = 200]) =>
+    http.Response.bytes(utf8.encode(jsonEncode(corpo)), status);
+
+void main() {
+  Future<void> abrir(WidgetTester tester, PedidoSped pedir, {SalvarArquivo? salvar, Size? tamanho}) async {
+    tester.view.physicalSize = tamanho ?? const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: SpedFiscalScreen(pedir: pedir, salvar: salvar)));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> preencher(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('sped-cliente')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Comércio Exemplo').last);
+    await tester.pumpAndSettle();
+    for (final (rotulo, valor) in [
+      ('Nome', 'Ana'),
+      ('CPF', '123.456.789-09'),
+      ('CRC', 'MG-1'),
+      ('E-mail', 'ana@exemplo.com'),
+      ('Código IBGE do município (7 dígitos)', '3170206'),
+      ('Saldo credor do período anterior (R\$)', '1.234,50'),
+      ('Vencimento (DD/MM/AAAA)', '08/02/2027'),
+    ]) {
+      await tester.enterText(find.widgetWithText(TextFormField, rotulo), valor);
+    }
+  }
+
+  Future<void> gerar(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Gerar prévia'));
+    await tester.tap(find.text('Gerar prévia'));
+    await tester.pumpAndSettle();
+  }
+
+  final clientes = {
+    'clientes': [
+      {'id': 5, 'nome': 'Comércio Exemplo'}
+    ]
+  };
+
+  testWidgets('não envia com campos obrigatórios vazios', (tester) async {
+    final pedidos = <String>[];
+    await abrir(tester, (metodo, url, corpo) async {
+      pedidos.add(metodo);
+      return _json(clientes);
+    });
+
+    await gerar(tester);
+
+    expect(pedidos, ['GET']);
+    expect(find.text('Selecione o cliente.'), findsOneWidget);
+    expect(find.text('Preencha este campo.'), findsWidgets);
+  });
+
+  testWidgets('envia os valores convertidos, mostra o resumo, baixa e invalida ao editar', (tester) async {
+    Map<String, dynamic>? enviado;
+    String? salvo;
+    await abrir(tester, (metodo, url, corpo) async {
+      if (metodo == 'GET') return _json(clientes);
+      enviado = jsonDecode(corpo!) as Map<String, dynamic>;
+      return _json({
+        'nomeArquivo': 'PREVIA.txt',
+        'resultado': {
+          'conteudo': base64Encode(utf8.encode('|0000|')),
+          'pendencias': [],
+          'totalPendencias': 0,
+          'avisos': ['Arquivo não validado'],
+          'notas': 3,
+          'canceladas': 1,
+          'debitos': 100.5,
+          'recolher': 100.5,
+          'saldoTransportar': 0,
+        }
+      });
+    }, salvar: (nome, bytes) async => salvo = '$nome:${utf8.decode(bytes)}');
+
+    await preencher(tester);
+    await gerar(tester);
+
+    expect(enviado!['clienteId'], 5);
+    expect(enviado!['saldoCredorAnterior'], 1234.5);
+    expect(enviado!['vencimento'], '2027-02-08');
+    expect((enviado!['contador'] as Map)['cpf'], '12345678909');
+    expect(find.text('Prévia gerada'), findsOneWidget);
+    expect(find.text('Notas: 3'), findsOneWidget);
+    expect(find.text('Arquivo não validado'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Baixar arquivo .txt'));
+    await tester.tap(find.text('Baixar arquivo .txt'));
+    await tester.pumpAndSettle();
+    expect(salvo, 'PREVIA.txt:|0000|');
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'CRC'), 'MG-2');
+    await tester.pumpAndSettle();
+    expect(find.text('Baixar arquivo .txt'), findsNothing);
+    expect(find.text('Os dados mudaram. Gere a prévia novamente.'), findsOneWidget);
+  });
+
+  testWidgets('com pendências não oferece download, em tela de celular', (tester) async {
+    await abrir(tester, (metodo, url, corpo) async {
+      if (metodo == 'GET') return _json(clientes);
+      return _json({
+        'nomeArquivo': 'PREVIA.txt',
+        'resultado': {
+          'conteudo': null,
+          'pendencias': ['Nota 1: tem substituição tributária.'],
+          'totalPendencias': 60,
+          'avisos': [],
+        }
+      });
+    }, tamanho: const Size(360, 700));
+
+    await preencher(tester);
+    await gerar(tester);
+
+    expect(find.text('Arquivo não gerado: 60 pendência(s)'), findsOneWidget);
+    expect(find.text('Mostrando 1 de 60. Corrija e gere novamente.'), findsOneWidget);
+    expect(find.text('Baixar arquivo .txt'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('falha ao carregar clientes permite tentar de novo', (tester) async {
+    var chamadas = 0;
+    await abrir(tester, (metodo, url, corpo) async => ++chamadas == 1 ? _json({}, 500) : _json(clientes));
+
+    expect(find.text('Não foi possível carregar os clientes.'), findsOneWidget);
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gerar prévia'), findsOneWidget);
+  });
+
+  testWidgets('sem acesso não mostra o formulário', (tester) async {
+    await abrir(tester, (metodo, url, corpo) async => _json({}, 403));
+
+    expect(find.textContaining('Você não tem acesso'), findsOneWidget);
+    expect(find.text('Gerar prévia'), findsNothing);
+    expect(find.text('Tentar novamente'), findsNothing);
+  });
+}

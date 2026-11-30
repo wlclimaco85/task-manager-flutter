@@ -652,6 +652,11 @@ class MenuConfig {
             icon: FontAwesomeIcons.towerBroadcast,
             screenIndex: 232),
         MenuItem(
+            id: 'sped_fiscal',
+            label: 'SPED Fiscal',
+            icon: FontAwesomeIcons.fileLines,
+            screenIndex: 233),
+        MenuItem(
             id: 'conta_contabil',
             label: 'Plano de Contas',
             icon: FontAwesomeIcons.tableList,

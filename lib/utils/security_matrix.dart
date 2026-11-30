@@ -1018,6 +1018,7 @@ class ModuloAccess {
     'folha_pagamento': 'Contábil',
     'importar_esocial': 'Contábil',
     'webhooks': 'Contábil',
+    'sped_fiscal': 'Contábil',
     'conta_contabil': 'Contábil',
     'lancamento_contabil': 'Contábil',
     'balancete': 'Contábil',

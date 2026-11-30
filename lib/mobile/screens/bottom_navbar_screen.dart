@@ -10,6 +10,7 @@ import '../../widgets/painel_certificados/painel_certificados_screen.dart';
 import '../../widgets/divergencias_fiscais/divergencias_fiscais_screen.dart';
 import '../../widgets/dp/dp_esocial_import_screen.dart';
 import '../../widgets/avisos_externos/avisos_externos_screen.dart';
+import '../../widgets/sped_fiscal/sped_fiscal_screen.dart';
 import '../../widgets/dp/dp_fechamento_folha_screen.dart';
 import 'package:task_manager_flutter/services/permission_service.dart';
 import 'package:task_manager_flutter/utils/string_utils.dart';
@@ -285,6 +286,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Folha de Pagamento': (menuId: 'folha_pagamento', appScreen: null),
     'Importar eSocial': (menuId: 'importar_esocial', appScreen: null),
     'Avisos para Sistemas': (menuId: 'webhooks', appScreen: null),
+    'SPED Fiscal': (menuId: 'sped_fiscal', appScreen: null),
     'Plano de Contas': (menuId: 'conta_contabil', appScreen: null),
     'Lançamentos Contábeis': (menuId: 'lancamento_contabil', appScreen: AppScreen.lancamentoContabil),
     'Balancete': (menuId: 'balancete', appScreen: AppScreen.balancete),
@@ -482,6 +484,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'folha_pagamento': 'Contábil',
     'importar_esocial': 'Contábil',
     'webhooks': 'Contábil',
+    'sped_fiscal': 'Contábil',
     'conta_contabil': 'Contábil',
     'lancamento_contabil': 'Contábil',
     'balancete': 'Contábil',
@@ -1590,6 +1593,9 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         break;
       case "Diagnóstico eSocial":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const DiagnosticoEsocialScreen(cabecalhoMobile: true)));
+        break;
+      case "SPED Fiscal":
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const SpedFiscalScreen(cabecalhoMobile: true)));
         break;
       case "Avisos para Sistemas":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const AvisosExternosScreen(cabecalhoMobile: true)));
@@ -2810,6 +2816,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
             _MoreMenuAction(Icons.payments, 'Folha de Pagamento'),
             _MoreMenuAction(Icons.upload_file, 'Importar eSocial'),
             _MoreMenuAction(Icons.webhook, 'Avisos para Sistemas'),
+            _MoreMenuAction(Icons.receipt_long, 'SPED Fiscal'),
             _MoreMenuAction(Icons.account_tree, 'Plano de Contas'),
             _MoreMenuAction(Icons.history_edu, 'Lançamentos Contábeis'),
             _MoreMenuAction(Icons.scale, 'Balancete'),

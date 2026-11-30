@@ -1,0 +1,494 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../services/session_expired_handler.dart';
+import '../../utils/api_links.dart';
+import '../../utils/app_logger.dart';
+import '../../utils/file_saver_compat.dart';
+import '../../utils/grid_colors.dart';
+import '../../utils/tenant_context.dart';
+import '../user_banners.dart';
+
+typedef _Json = Map<String, dynamic>;
+
+const _semAcesso = 'Você não tem acesso a esta tela. Solicite ao administrador.';
+const _avisoFixo = 'Só notas emitidas pelo cliente, sem compras nem créditos: o imposto tende a sair maior que o real. '
+    'O arquivo não é validado no PVA da Receita. Não transmita sem a conferência do contador.';
+
+/// Chamada ao servidor: método, URL e corpo.
+typedef PedidoSped = Future<http.Response> Function(String metodo, String url, String? corpo);
+typedef SalvarArquivo = Future<void> Function(String nome, Uint8List bytes);
+
+/// Prévia da EFD ICMS/IPI (SPED Fiscal) de um cliente, com as notas que ele emitiu.
+class SpedFiscalScreen extends StatefulWidget {
+  /// true quando a tela é aberta pelo menu do celular.
+  final bool cabecalhoMobile;
+
+  /// Substituíveis em teste.
+  final PedidoSped? pedir;
+  final SalvarArquivo? salvar;
+
+  const SpedFiscalScreen({super.key, this.cabecalhoMobile = false, this.pedir, this.salvar});
+
+  @override
+  State<SpedFiscalScreen> createState() => _SpedFiscalScreenState();
+}
+
+class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
+  final _formulario = GlobalKey<FormState>();
+  late final _competencia = TextEditingController(
+      text: DateFormat('yyyy-MM').format(DateTime(DateTime.now().year, DateTime.now().month - 1)));
+  final _saldo = TextEditingController(text: '0,00');
+  final _vencimento = TextEditingController();
+  final _codigoReceita = TextEditingController();
+  final _nome = TextEditingController();
+  final _cpf = TextEditingController();
+  final _crc = TextEditingController();
+  final _email = TextEditingController();
+  final _municipio = TextEditingController();
+  final _escritorio = TextEditingController();
+
+  List<_Json>? _clientes;
+  String? _erroClientes;
+  int? _cliente;
+  String _perfil = 'A';
+  bool _retificadora = false;
+
+  bool _gerando = false;
+  bool _desatualizado = false;
+  String? _erro;
+  String? _nomeArquivo;
+  _Json? _resultado;
+  int _versao = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarClientes();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      _competencia, _saldo, _vencimento, _codigoReceita, _nome, _cpf, _crc, _email, _municipio, _escritorio
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String _endereco(String caminho) =>
+      Uri.parse('${ApiLinks.baseUrl}/api/sped-fiscal$caminho').replace(queryParameters: {
+        'skipTenantParceiro': 'true',
+        if (TenantContext.empresaId != null) 'empresaId': '${TenantContext.empresaId}',
+      }).toString();
+
+  static Future<http.Response> _peloServidor(String metodo, String url, String? corpo) {
+    final uri = Uri.parse(TenantContext.applyToUrl(url));
+    final pedido = metodo == 'POST'
+        ? http.post(uri, headers: TenantContext.jsonHeaders, body: corpo)
+        : http.get(uri, headers: TenantContext.jsonHeaders);
+    return pedido.timeout(const Duration(seconds: 120));
+  }
+
+  Future<http.Response> _pedir(String metodo, String url, [Object? corpo]) async {
+    final r = await (widget.pedir ?? _peloServidor)(metodo, url, corpo == null ? null : jsonEncode(corpo));
+    if (r.statusCode == 401) SessionExpiredHandler.handle();
+    return r;
+  }
+
+  String _mensagemDe(http.Response r, String padrao) {
+    if (r.statusCode == 403) return _semAcesso;
+    if (r.statusCode == 400 || r.statusCode == 404) {
+      try {
+        return '${(jsonDecode(utf8.decode(r.bodyBytes)) as _Json)['message'] ?? padrao}';
+      } on Object {
+        return padrao;
+      }
+    }
+    return padrao;
+  }
+
+  Future<void> _carregarClientes() async {
+    setState(() {
+      _clientes = null;
+      _erroClientes = null;
+    });
+    List<_Json>? clientes;
+    String? erro;
+    try {
+      final r = await _pedir('GET', _endereco('/clientes'));
+      if (r.statusCode == 200) {
+        clientes = ((jsonDecode(utf8.decode(r.bodyBytes)) as _Json)['clientes'] as List).cast<_Json>();
+      } else {
+        AppLogger.i.warn('SPED: clientes recusados (${r.statusCode})');
+        erro = _mensagemDe(r, 'Não foi possível carregar os clientes.');
+      }
+    } catch (e, st) {
+      AppLogger.i.error('SPED: falha ao carregar clientes (${e.runtimeType})', st);
+      erro = 'Não foi possível carregar os clientes.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _clientes = clientes;
+      _erroClientes = erro;
+    });
+  }
+
+  /// Qualquer mudança no formulário invalida o que foi gerado antes.
+  void _mudou() {
+    _versao++;
+    if (_resultado == null && _erro == null && !_gerando) return;
+    setState(() {
+      _desatualizado = _resultado != null || _gerando || _desatualizado;
+      _resultado = null;
+      _erro = null;
+    });
+  }
+
+  static num? _valorEmReais(String texto) {
+    final t = texto.trim();
+    if (t.isEmpty) return 0;
+    if (!RegExp(r'^(\d{1,3}(\.\d{3})*|\d+)(,\d{1,2})?$').hasMatch(t)) return null;
+    return num.parse(t.replaceAll('.', '').replaceAll(',', '.'));
+  }
+
+  static DateTime? _data(String texto) {
+    if (!RegExp(r'^\d{2}/\d{2}/\d{4}$').hasMatch(texto.trim())) return null;
+    try {
+      return DateFormat('dd/MM/yyyy').parseStrict(texto.trim());
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static String _digitos(String s) => s.replaceAll(RegExp(r'\D'), '');
+
+  Future<void> _gerar() async {
+    final invalidos = _formulario.currentState!.validateGranularly();
+    if (invalidos.isNotEmpty) {
+      await Scrollable.ensureVisible(invalidos.first.context, alignment: 0.2);
+      return;
+    }
+    final versao = _versao;
+    setState(() {
+      _gerando = true;
+      _erro = null;
+      _resultado = null;
+      _desatualizado = false;
+    });
+    String? erro;
+    _Json? corpo;
+    try {
+      final vencimento = _data(_vencimento.text);
+      final r = await _pedir('POST', _endereco('/previa'), {
+        'clienteId': _cliente,
+        'competencia': _competencia.text.trim(),
+        'perfil': _perfil,
+        'retificadora': _retificadora,
+        'saldoCredorAnterior': _valorEmReais(_saldo.text),
+        'vencimento': vencimento == null ? null : DateFormat('yyyy-MM-dd').format(vencimento),
+        'codigoReceita': _codigoReceita.text.trim(),
+        'contador': {
+          'nome': _nome.text.trim(),
+          'cpf': _digitos(_cpf.text),
+          'crc': _crc.text.trim(),
+          'email': _email.text.trim(),
+          'codMunicipio': _digitos(_municipio.text),
+          'cnpjEscritorio': _digitos(_escritorio.text),
+        },
+      });
+      if (r.statusCode == 200) {
+        corpo = jsonDecode(utf8.decode(r.bodyBytes)) as _Json;
+      } else {
+        AppLogger.i.warn('SPED: prévia recusada (${r.statusCode})');
+        erro = _mensagemDe(r, 'Não foi possível gerar a prévia.');
+      }
+    } catch (e, st) {
+      AppLogger.i.error('SPED: falha ao gerar (${e.runtimeType})', st);
+      erro = 'Não foi possível gerar a prévia. Verifique a conexão e tente novamente.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _gerando = false;
+      if (versao != _versao) return; // resposta de dados antigos não vale
+      _erro = erro;
+      _nomeArquivo = corpo?['nomeArquivo'] as String?;
+      _resultado = corpo?['resultado'] as _Json?;
+    });
+  }
+
+  Future<void> _baixar() async {
+    final avisos = ScaffoldMessenger.of(context);
+    try {
+      final nome = _nomeArquivo ?? 'previa_efd.txt';
+      final bytes = base64Decode(_resultado!['conteudo'] as String);
+      if (widget.salvar != null) {
+        await widget.salvar!(nome, bytes);
+      } else {
+        final caminho = await FileSaver.instance.saveFile(name: nome, bytes: bytes);
+        // No celular o arquivo é compartilhado: a pasta do app não é acessível ao usuário.
+        if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+          // ignore: deprecated_member_use
+          await Share.shareXFiles([XFile(caminho, name: nome)], sharePositionOrigin: ui.Rect.largest);
+        }
+      }
+      avisos.showSnackBar(SnackBar(content: Text('Arquivo salvo: $nome')));
+    } catch (e, st) {
+      AppLogger.i.error('SPED: falha ao baixar (${e.runtimeType})', st);
+      avisos.showSnackBar(const SnackBar(content: Text('Não foi possível baixar o arquivo.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const titulo = 'SPED Fiscal (prévia)';
+    return Scaffold(
+      backgroundColor: GridColors.pageBackground,
+      appBar: widget.cabecalhoMobile
+          ? UserBannerAppBar(screenTitle: titulo, showBackButton: true, showFilterButton: false)
+          : AppBar(
+              title: const Text(titulo),
+              backgroundColor: GridColors.primary,
+              foregroundColor: GridColors.textPrimary,
+            ),
+      body: LayoutBuilder(builder: (context, limites) {
+        final margem = limites.maxWidth < 700 ? 12.0 : 20.0;
+        // Sem lista preguiçosa: campo fora da tela precisa continuar sendo validado.
+        return SingleChildScrollView(
+          padding: EdgeInsets.all(margem),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 840),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _conteudo(limites.maxWidth)),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  List<Widget> _conteudo(double largura) {
+    final aviso = _faixa(Icons.info, GridColors.info, GridColors.card, _avisoFixo);
+    if (_erroClientes != null) {
+      return [
+        aviso,
+        _faixa(Icons.error, GridColors.errorDark, GridColors.errorLight, _erroClientes!),
+        if (_erroClientes != _semAcesso)
+          Center(child: _botao('Tentar novamente', _carregarClientes)),
+      ];
+    }
+    final clientes = _clientes;
+    if (clientes == null) {
+      return [
+        aviso,
+        const Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: CircularProgressIndicator(semanticsLabel: 'Carregando clientes')),
+        ),
+      ];
+    }
+    if (clientes.isEmpty) {
+      return [aviso, const Text('Nenhum cliente disponível. Cadastre um cliente para gerar a prévia.')];
+    }
+    return [
+      aviso,
+      Form(
+        key: _formulario,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _secao('Escrituração'),
+          FormField<int>(
+            validator: (_) => _cliente == null ? 'Selecione o cliente.' : null,
+            builder: (campo) => DropdownMenu<int>(
+              key: const ValueKey('sped-cliente'),
+              expandedInsets: EdgeInsets.zero,
+              enabled: !_gerando,
+              enableFilter: true,
+              requestFocusOnTap: true,
+              menuHeight: 320,
+              label: const Text('Cliente'),
+              errorText: campo.errorText,
+              dropdownMenuEntries: [
+                for (final c in clientes) DropdownMenuEntry(value: c['id'] as int, label: '${c['nome']}'),
+              ],
+              onSelected: (id) {
+                _cliente = id;
+                campo.didChange(id);
+                _mudou();
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          _linha(largura, [
+            _campo(_competencia, 'Competência (AAAA-MM)',
+                validar: (t) => RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(t) ? null : 'Use AAAA-MM, com mês de 01 a 12.'),
+            DropdownButtonFormField<String>(
+              initialValue: _perfil,
+              decoration: const InputDecoration(labelText: 'Perfil', border: OutlineInputBorder()),
+              items: [for (final p in ['A', 'B', 'C']) DropdownMenuItem(value: p, child: Text('Perfil $p'))],
+              onChanged: _gerando
+                  ? null
+                  : (v) {
+                      _perfil = v ?? 'A';
+                      _mudou();
+                    },
+            ),
+          ]),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('É retificadora (substitui um arquivo já enviado)'),
+            value: _retificadora,
+            onChanged: _gerando
+                ? null
+                : (v) {
+                    setState(() => _retificadora = v ?? false);
+                    _mudou();
+                  },
+          ),
+          _campo(_saldo, 'Saldo credor do período anterior (R\$)',
+              teclado: const TextInputType.numberWithOptions(decimal: true),
+              validar: (t) => _valorEmReais(t) == null ? 'Informe um valor como 1.234,56.' : null),
+          _secao('Guia de ICMS'),
+          const Text('Obrigatórios só se houver ICMS a recolher.', style: TextStyle(color: GridColors.textMuted)),
+          const SizedBox(height: 8),
+          _linha(largura, [
+            _campo(_vencimento, 'Vencimento (DD/MM/AAAA)',
+                teclado: TextInputType.datetime,
+                validar: (t) => t.isEmpty || _data(t) != null ? null : 'Informe uma data como 08/02/2027.'),
+            _campo(_codigoReceita, 'Código de receita'),
+          ]),
+          _secao('Contador responsável'),
+          _linha(largura, [
+            _campo(_nome, 'Nome', validar: _obrigatorio),
+            _campo(_cpf, 'CPF',
+                teclado: TextInputType.number,
+                validar: (t) => _digitos(t).length == 11 ? null : 'Informe os 11 dígitos do CPF.'),
+          ]),
+          _linha(largura, [
+            _campo(_crc, 'CRC', validar: _obrigatorio),
+            _campo(_email, 'E-mail',
+                teclado: TextInputType.emailAddress,
+                validar: (t) => t.contains('@') ? null : 'E-mail inválido.'),
+          ]),
+          _linha(largura, [
+            _campo(_municipio, 'Código IBGE do município (7 dígitos)',
+                teclado: TextInputType.number,
+                validar: (t) => _digitos(t).length == 7 ? null : 'Informe 7 dígitos.'),
+            _campo(_escritorio, 'CNPJ do escritório (opcional)',
+                teclado: TextInputType.number,
+                validar: (t) => t.isEmpty || _digitos(t).length == 14 ? null : 'Informe os 14 dígitos do CNPJ.'),
+          ]),
+        ]),
+      ),
+      _botao(_gerando ? 'Gerando prévia...' : 'Gerar prévia', _gerando ? null : _gerar),
+      const SizedBox(height: 12),
+      if (_gerando) const LinearProgressIndicator(minHeight: 3),
+      if (_desatualizado && !_gerando)
+        Semantics(
+            liveRegion: true,
+            child: _faixa(Icons.info, GridColors.warningDark, GridColors.card,
+                'Os dados mudaram. Gere a prévia novamente.')),
+      if (_erro != null)
+        Semantics(liveRegion: true, child: _faixa(Icons.error, GridColors.errorDark, GridColors.errorLight, _erro!)),
+      if (_resultado != null) ..._respostas(_resultado!),
+    ];
+  }
+
+  List<Widget> _respostas(_Json r) {
+    final pendencias = (r['pendencias'] as List? ?? const []).cast<String>();
+    final total = (r['totalPendencias'] as num?)?.toInt() ?? pendencias.length;
+    final temArquivo = total == 0 && r['conteudo'] != null;
+    final reais = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
+    String dinheiro(String chave) => reais.format((r[chave] as num?) ?? 0);
+    return [
+      Semantics(
+        liveRegion: true,
+        header: true,
+        child: _secao(temArquivo ? 'Prévia gerada' : 'Arquivo não gerado: $total pendência(s)'),
+      ),
+      if (temArquivo) ...[
+        Text('Notas: ${r['notas']}'),
+        Text('Canceladas: ${r['canceladas']}'),
+        Text('Débitos de ICMS: ${dinheiro('debitos')}'),
+        Text('ICMS a recolher: ${dinheiro('recolher')}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text('Saldo credor a transportar: ${dinheiro('saldoTransportar')}'),
+        const SizedBox(height: 8),
+        _botao('Baixar arquivo .txt', _baixar),
+      ] else ...[
+        for (final p in pendencias) _item(Icons.error, GridColors.errorDark, p),
+        if (total > pendencias.length)
+          Text('Mostrando ${pendencias.length} de $total. Corrija e gere novamente.'),
+      ],
+      _secao('Leia antes de usar'),
+      for (final a in (r['avisos'] as List? ?? const [])) _item(Icons.warning_amber, GridColors.warningDark, '$a'),
+    ];
+  }
+
+  static String? _obrigatorio(String t) => t.isEmpty ? 'Preencha este campo.' : null;
+
+  Widget _campo(TextEditingController controle, String rotulo,
+          {String? Function(String)? validar, TextInputType? teclado}) =>
+      TextFormField(
+        controller: controle,
+        enabled: !_gerando,
+        keyboardType: teclado,
+        onChanged: (_) => _mudou(),
+        decoration: InputDecoration(labelText: rotulo, border: const OutlineInputBorder(), errorMaxLines: 3),
+        validator: validar == null ? null : (t) => validar((t ?? '').trim()),
+      );
+
+  /// Dois campos lado a lado a partir de 600px; empilhados no celular.
+  Widget _linha(double largura, List<Widget> campos) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: largura < 600
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                campos[0],
+                const SizedBox(height: 12),
+                campos[1],
+              ])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: campos[0]),
+                const SizedBox(width: 12),
+                Expanded(child: campos[1]),
+              ]),
+      );
+
+  Widget _botao(String texto, VoidCallback? aoTocar) => FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+        onPressed: aoTocar,
+        child: Text(texto),
+      );
+
+  Widget _secao(String titulo) => Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        child: Text(titulo, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+      );
+
+  Widget _item(IconData icone, Color cor, String texto) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icone, size: 18, color: cor),
+          const SizedBox(width: 8),
+          Expanded(child: SelectableText(texto)),
+        ]),
+      );
+
+  Widget _faixa(IconData icone, Color cor, Color fundo, String texto) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        color: fundo,
+        child: Row(children: [
+          Icon(icone, color: cor),
+          const SizedBox(width: 8),
+          Expanded(child: Text(texto)),
+        ]),
+      );
+}

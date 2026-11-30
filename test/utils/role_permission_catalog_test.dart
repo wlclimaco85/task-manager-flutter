@@ -249,4 +249,12 @@ void main() {
       'PermissoesMultiEmpresa',
     );
   });
+
+  test('catalogo de permissoes mostra SPED Fiscal', () {
+    final ids = RolePermissionCatalog.groups(query: 'sped')
+        .expand((grupo) => grupo.entries)
+        .map((tela) => tela.menuItemId);
+
+    expect(ids, contains('sped_fiscal'));
+  });
 }

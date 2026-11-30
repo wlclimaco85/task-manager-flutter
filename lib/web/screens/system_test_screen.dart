@@ -1704,6 +1704,7 @@ class _EndpointsTestTabState extends State<_EndpointsTestTab> {
     '/api/gestao-xml/excel/colunas',
     '/api/dp/esocial/importar',
     '/api/webhooks',
+    '/api/sped-fiscal/clientes',
     '/api/dp/folha/competencias',
     '/api/gestao-xml/lote/clientes',
     '/api/dashboard/painel-clientes',
