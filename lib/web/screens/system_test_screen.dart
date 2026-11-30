@@ -353,6 +353,7 @@ class _CrudTestTabState extends State<_CrudTestTab> {
 
     // Base payloads
     final Map<String, Map<String, dynamic>> payloads = {
+      'sped_previa_invalida': {'perfil': 'A'},
       'noticias': {'titulo': 'Notícia de Teste $ts $suffix', 'noticia': 'Conteúdo da notícia de teste.', 'resumo': 'Resumo da notícia.', 'fonte': 'Fonte de Teste', 'autor': 'Tester', 'codApp': {'id': 1}},
       'comunicados': {'titulo': 'Comunicado $ts $suffix', 'conteudo': 'Conteúdo do comunicado.', 'autor': 'Tester', 'dataPublicacao': DateTime.now().toIso8601String(), 'empresa': {'id': 1}, 'aplicativo': {'id': 1}, 'setor': {'id': 1}},
       'chamados': {'titulo': 'Chamado de Teste $ts $suffix', 'descricao': 'Descrição detalhada do chamado.', 'audit': {'userLogadoId': 1}},
@@ -514,6 +515,14 @@ class _CrudTestTabState extends State<_CrudTestTab> {
       createGetList('Dashboard - Tickets Trend', '/api/dashboard/tickets/trend?empresaId=1'),
       createGetList('Dashboard - Finance Fluxo', '/api/dashboard/finance/fluxo-diario?empresaId=1'),
 
+      // SPED Fiscal: só leitura; o POST sem competência prova a validação sem gravar nada.
+      _CrudScenario(
+        name: 'SPED Fiscal (prévia)', basePath: '/api/sped-fiscal',
+        steps: [
+          _TestStep(_HttpMethod.get, '/clientes', 200),
+          _TestStep(_HttpMethod.post, '/previa', 400, payloadKey: 'sped_previa_invalida'),
+        ],
+      ),
       // ================= Other =================
       _CrudScenario(
         name: 'Empresa (Leitura)', basePath: '/api/empresa',

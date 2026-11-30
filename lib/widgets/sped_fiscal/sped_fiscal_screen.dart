@@ -58,6 +58,13 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   List<_Json>? _clientes;
   String? _erroClientes;
   int? _cliente;
+  final _textoCliente = TextEditingController();
+  String _nomeCliente = '';
+  bool _industria = false;
+  /// Canceladas que o usuário declarou ter conferido na SEFAZ. Vale só para o formulário atual.
+  final Set<String> _confirmadas = {};
+  bool _conferiu = false;
+  String _identificacao = '';
   String _perfil = 'A';
   bool _retificadora = false;
 
@@ -71,13 +78,21 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   @override
   void initState() {
     super.initState();
+    // Digitar no campo sem escolher uma opção não pode manter o cliente anterior.
+    _textoCliente.addListener(() {
+      if (_cliente != null && _textoCliente.text != _nomeCliente) {
+        _cliente = null;
+        _mudou();
+      }
+    });
     _carregarClientes();
   }
 
   @override
   void dispose() {
     for (final c in [
-      _competencia, _saldo, _vencimento, _codigoReceita, _nome, _cpf, _crc, _email, _municipio, _escritorio
+      _competencia, _saldo, _vencimento, _codigoReceita, _nome, _cpf, _crc, _email, _municipio, _escritorio,
+      _textoCliente
     ]) {
       c.dispose();
     }
@@ -145,6 +160,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   /// Qualquer mudança no formulário invalida o que foi gerado antes.
   void _mudou() {
     _versao++;
+    _confirmadas.clear();
+    _conferiu = false;
     if (_resultado == null && _erro == null && !_gerando) return;
     setState(() {
       _desatualizado = _resultado != null || _gerando || _desatualizado;
@@ -178,6 +195,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
       return;
     }
     final versao = _versao;
+    final identificacao = 'Cliente: $_nomeCliente · Competência: ${_competencia.text.trim()}';
     setState(() {
       _gerando = true;
       _erro = null;
@@ -193,6 +211,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
         'competencia': _competencia.text.trim(),
         'perfil': _perfil,
         'retificadora': _retificadora,
+        'industrial': _industria,
+        'cancelamentosConfirmados': _confirmadas.toList(),
         'saldoCredorAnterior': _valorEmReais(_saldo.text),
         'vencimento': vencimento == null ? null : DateFormat('yyyy-MM-dd').format(vencimento),
         'codigoReceita': _codigoReceita.text.trim(),
@@ -221,6 +241,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
       if (versao != _versao) return; // resposta de dados antigos não vale
       _erro = erro;
       _nomeArquivo = corpo?['nomeArquivo'] as String?;
+      _identificacao = identificacao;
+      _conferiu = false;
       _resultado = corpo?['resultado'] as _Json?;
     });
   }
@@ -230,17 +252,19 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
     try {
       final nome = _nomeArquivo ?? 'previa_efd.txt';
       final bytes = base64Decode(_resultado!['conteudo'] as String);
+      var onde = nome;
       if (widget.salvar != null) {
         await widget.salvar!(nome, bytes);
       } else {
         final caminho = await FileSaver.instance.saveFile(name: nome, bytes: bytes);
+        if (!kIsWeb) onde = caminho;
         // No celular o arquivo é compartilhado: a pasta do app não é acessível ao usuário.
         if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
           // ignore: deprecated_member_use
           await Share.shareXFiles([XFile(caminho, name: nome)], sharePositionOrigin: ui.Rect.largest);
         }
       }
-      avisos.showSnackBar(SnackBar(content: Text('Arquivo salvo: $nome')));
+      avisos.showSnackBar(SnackBar(content: Text('Arquivo salvo: $onde')));
     } catch (e, st) {
       AppLogger.i.error('SPED: falha ao baixar (${e.runtimeType})', st);
       avisos.showSnackBar(const SnackBar(content: Text('Não foi possível baixar o arquivo.')));
@@ -308,6 +332,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
             validator: (_) => _cliente == null ? 'Selecione o cliente.' : null,
             builder: (campo) => DropdownMenu<int>(
               key: const ValueKey('sped-cliente'),
+              controller: _textoCliente,
               expandedInsets: EdgeInsets.zero,
               enabled: !_gerando,
               enableFilter: true,
@@ -319,6 +344,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
                 for (final c in clientes) DropdownMenuEntry(value: c['id'] as int, label: '${c['nome']}'),
               ],
               onSelected: (id) {
+                _nomeCliente = id == null ? '' : '${clientes.firstWhere((c) => c['id'] == id)['nome']}';
                 _cliente = id;
                 campo.didChange(id);
                 _mudou();
@@ -350,6 +376,18 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
                 ? null
                 : (v) {
                     setState(() => _retificadora = v ?? false);
+                    _mudou();
+                  },
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('O cliente é indústria ou equiparado (contribuinte de IPI)'),
+            value: _industria,
+            onChanged: _gerando
+                ? null
+                : (v) {
+                    setState(() => _industria = v ?? false);
                     _mudou();
                   },
           ),
@@ -406,6 +444,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
     final pendencias = (r['pendencias'] as List? ?? const []).cast<String>();
     final total = (r['totalPendencias'] as num?)?.toInt() ?? pendencias.length;
     final temArquivo = total == 0 && r['conteudo'] != null;
+    final semProva = (r['cancelamentosSemProva'] as List? ?? const []).cast<String>();
     final reais = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
     String dinheiro(String chave) => reais.format((r[chave] as num?) ?? 0);
     return [
@@ -414,6 +453,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
         header: true,
         child: _secao(temArquivo ? 'Prévia gerada' : 'Arquivo não gerado: $total pendência(s)'),
       ),
+      Text(_identificacao, style: const TextStyle(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
       if (temArquivo) ...[
         Text('Notas: ${r['notas']}'),
         Text('Canceladas: ${r['canceladas']}'),
@@ -426,6 +467,25 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
         for (final p in pendencias) _item(Icons.error, GridColors.errorDark, p),
         if (total > pendencias.length)
           Text('Mostrando ${pendencias.length} de $total. Corrija e gere novamente.'),
+      ],
+      if (semProva.isNotEmpty) ...[
+        _secao('Canceladas sem o evento da SEFAZ'),
+        SelectableText(semProva.join('\n')),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text('Conferi no portal da SEFAZ que estas ${semProva.length} nota(s) estão canceladas'),
+          value: _conferiu,
+          onChanged: (v) => setState(() => _conferiu = v ?? false),
+        ),
+        _botao(
+            'Confirmar canceladas e gerar de novo',
+            !_conferiu
+                ? null
+                : () {
+                    _confirmadas.addAll(semProva);
+                    _gerar();
+                  }),
       ],
       _secao('Leia antes de usar'),
       for (final a in (r['avisos'] as List? ?? const [])) _item(Icons.warning_amber, GridColors.warningDark, '$a'),

@@ -145,4 +145,61 @@ void main() {
     expect(find.text('Gerar prévia'), findsNothing);
     expect(find.text('Tentar novamente'), findsNothing);
   });
+
+  testWidgets('digitar no campo de cliente sem escolher não envia o cliente anterior', (tester) async {
+    final pedidos = <String>[];
+    await abrir(tester, (metodo, url, corpo) async {
+      pedidos.add(metodo);
+      return _json(clientes);
+    });
+    await preencher(tester);
+
+    await tester.enterText(
+        find.descendant(of: find.byKey(const ValueKey('sped-cliente')), matching: find.byType(TextField)),
+        'Outra Empresa');
+    await tester.pumpAndSettle();
+    await gerar(tester);
+
+    expect(pedidos, ['GET']);
+    expect(find.text('Selecione o cliente.'), findsOneWidget);
+  });
+
+  testWidgets('cancelada sem evento só é enviada como confirmada depois de marcar a conferência', (tester) async {
+    final enviados = <Map<String, dynamic>>[];
+    await abrir(tester, (metodo, url, corpo) async {
+      if (metodo == 'GET') return _json(clientes);
+      enviados.add(jsonDecode(corpo!) as Map<String, dynamic>);
+      return _json({
+        'nomeArquivo': 'PREVIA.txt',
+        'resultado': {
+          'conteudo': null,
+          'pendencias': ['Nota marcada como cancelada'],
+          'totalPendencias': 1,
+          'avisos': [],
+          'cancelamentosSemProva': ['CHAVE-1'],
+        }
+      });
+    });
+    await preencher(tester);
+    await gerar(tester);
+
+    expect(enviados.single['cancelamentosConfirmados'], isEmpty);
+    expect(enviados.single['industrial'], false);
+    expect(find.textContaining('Cliente: Comércio Exemplo · Competência:'), findsOneWidget);
+    final confirmar = find.widgetWithText(FilledButton, 'Confirmar canceladas e gerar de novo');
+    expect(tester.widget<FilledButton>(confirmar).onPressed, isNull);
+
+    await tester.ensureVisible(find.textContaining('Conferi no portal'));
+    await tester.tap(find.textContaining('Conferi no portal'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(confirmar);
+    await tester.tap(confirmar);
+    await tester.pumpAndSettle();
+    expect(enviados.last['cancelamentosConfirmados'], ['CHAVE-1']);
+
+    // mudou o formulário: a confirmação não vale mais
+    await tester.enterText(find.widgetWithText(TextFormField, 'CRC'), 'MG-9');
+    await gerar(tester);
+    expect(enviados.last['cancelamentosConfirmados'], isEmpty);
+  });
 }
