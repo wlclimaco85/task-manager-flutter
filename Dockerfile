@@ -29,7 +29,7 @@ RUN echo "build-2026-06-15-v1-force-rebuild"
 # Build with configurable backend URL
 ARG BACKEND_URL=https://appacademia-production-be7e.up.railway.app
 RUN echo "Building with BACKEND_URL=${BACKEND_URL}" && \
-    flutter build web --release --base-href "/" \
+    flutter build web --release --base-href "/" --no-tree-shake-icons \
         --dart-define=BACKEND_URL=${BACKEND_URL} && \
     echo "✅ Build OK" && \
     ls -lah /app/build/web/
