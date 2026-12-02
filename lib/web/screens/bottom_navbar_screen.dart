@@ -20,6 +20,7 @@ import '../../widgets/divergencias_fiscais/divergencias_fiscais_screen.dart';
 import '../../widgets/dp/dp_esocial_import_screen.dart';
 import '../../widgets/avisos_externos/avisos_externos_screen.dart';
 import '../../widgets/sped_fiscal/sped_fiscal_screen.dart';
+import '../../widgets/rescisao_ferias/rescisao_ferias_screen.dart';
 import '../../widgets/dp/dp_fechamento_folha_screen.dart';
 import '../../../models/alert_model.dart';
 import '../../../models/auth_utility.dart';
@@ -687,6 +688,7 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
       const DpEsocialImportScreen(), // 231: Importar eSocial
       const AvisosExternosScreen(), // 232: Avisos para sistemas
       const SpedFiscalScreen(), // 233: SPED Fiscal
+      const RescisaoFeriasScreen(), // 234: Rescisão e Férias
     ];
   }
 

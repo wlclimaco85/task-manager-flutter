@@ -145,6 +145,7 @@ class PermissionService {
     'importar_esocial': 'importar_esocial',
     'webhooks': 'webhooks',
     'sped_fiscal': 'sped_fiscal',
+    'rescisao_ferias': 'rescisao_ferias',
     'agendamento_nfe': 'AgendamentoNFeRecorrente',
     // Bug de producao (2026-09-16, ver bugs.md): telas criadas sem entrada
     // aqui nunca aparecem em Controle de Acesso (RolePermissionCatalog

@@ -1048,6 +1048,7 @@ class ModuloAccess {
     'importar_esocial': 'Contábil',
     'webhooks': 'Contábil',
     'sped_fiscal': 'Contábil',
+    'rescisao_ferias': 'Contábil',
     'conta_contabil': 'Contábil',
     'lancamento_contabil': 'Contábil',
     'balancete': 'Contábil',

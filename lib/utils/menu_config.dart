@@ -657,6 +657,11 @@ class MenuConfig {
             icon: FontAwesomeIcons.fileLines,
             screenIndex: 233),
         MenuItem(
+            id: 'rescisao_ferias',
+            label: 'Rescisão e Férias',
+            icon: FontAwesomeIcons.personWalkingArrowRight,
+            screenIndex: 234),
+        MenuItem(
             id: 'conta_contabil',
             label: 'Plano de Contas',
             icon: FontAwesomeIcons.tableList,

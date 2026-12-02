@@ -11,6 +11,7 @@ import '../../widgets/divergencias_fiscais/divergencias_fiscais_screen.dart';
 import '../../widgets/dp/dp_esocial_import_screen.dart';
 import '../../widgets/avisos_externos/avisos_externos_screen.dart';
 import '../../widgets/sped_fiscal/sped_fiscal_screen.dart';
+import '../../widgets/rescisao_ferias/rescisao_ferias_screen.dart';
 import '../../widgets/dp/dp_fechamento_folha_screen.dart';
 import 'package:task_manager_flutter/services/permission_service.dart';
 import 'package:task_manager_flutter/utils/string_utils.dart';
@@ -287,6 +288,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Importar eSocial': (menuId: 'importar_esocial', appScreen: null),
     'Avisos para Sistemas': (menuId: 'webhooks', appScreen: null),
     'SPED Fiscal': (menuId: 'sped_fiscal', appScreen: null),
+    'Rescisão e Férias': (menuId: 'rescisao_ferias', appScreen: null),
     'Plano de Contas': (menuId: 'conta_contabil', appScreen: null),
     'Lançamentos Contábeis': (menuId: 'lancamento_contabil', appScreen: AppScreen.lancamentoContabil),
     'Balancete': (menuId: 'balancete', appScreen: AppScreen.balancete),
@@ -485,6 +487,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'importar_esocial': 'Contábil',
     'webhooks': 'Contábil',
     'sped_fiscal': 'Contábil',
+    'rescisao_ferias': 'Contábil',
     'conta_contabil': 'Contábil',
     'lancamento_contabil': 'Contábil',
     'balancete': 'Contábil',
@@ -1596,6 +1599,9 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         break;
       case "SPED Fiscal":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const SpedFiscalScreen(cabecalhoMobile: true)));
+        break;
+      case "Rescisão e Férias":
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const RescisaoFeriasScreen(cabecalhoMobile: true)));
         break;
       case "Avisos para Sistemas":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const AvisosExternosScreen(cabecalhoMobile: true)));

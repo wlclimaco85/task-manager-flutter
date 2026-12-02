@@ -257,4 +257,12 @@ void main() {
 
     expect(ids, contains('sped_fiscal'));
   });
+
+  test('catalogo de permissoes mostra Rescisao e Ferias', () {
+    final ids = RolePermissionCatalog.groups(query: 'rescis')
+        .expand((grupo) => grupo.entries)
+        .map((tela) => tela.menuItemId);
+
+    expect(ids, contains('rescisao_ferias'));
+  });
 }
