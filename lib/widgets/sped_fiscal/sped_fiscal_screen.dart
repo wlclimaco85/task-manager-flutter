@@ -61,6 +61,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   final _textoCliente = TextEditingController();
   String _nomeCliente = '';
   bool _industria = false;
+  bool _incluirCompras = false;
   /// Canceladas que o usuário declarou ter conferido na SEFAZ. Vale só para o formulário atual.
   final Set<String> _confirmadas = {};
   bool _conferiu = false;
@@ -212,6 +213,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
         'perfil': _perfil,
         'retificadora': _retificadora,
         'industrial': _industria,
+        'incluirCompras': _incluirCompras,
         'cancelamentosConfirmados': _confirmadas.toList(),
         'saldoCredorAnterior': _valorEmReais(_saldo.text),
         'vencimento': vencimento == null ? null : DateFormat('yyyy-MM-dd').format(vencimento),
@@ -391,6 +393,18 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
                     _mudou();
                   },
           ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Incluir as compras (NF-e recebidas no cofre DF-e) e o crédito de ICMS'),
+            value: _incluirCompras,
+            onChanged: _gerando
+                ? null
+                : (v) {
+                    setState(() => _incluirCompras = v ?? false);
+                    _mudou();
+                  },
+          ),
           _campo(_saldo, 'Saldo credor do período anterior (R\$)',
               teclado: const TextInputType.numberWithOptions(decimal: true),
               validar: (t) => _valorEmReais(t) == null ? 'Informe um valor como 1.234,56.' : null),
@@ -459,6 +473,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
         Text('Notas: ${r['notas']}'),
         Text('Canceladas: ${r['canceladas']}'),
         Text('Débitos de ICMS: ${dinheiro('debitos')}'),
+        Text('Compras: ${r['compras'] ?? 0}'),
+        Text('Créditos de ICMS: ${dinheiro('creditos')}'),
         Text('ICMS a recolher: ${dinheiro('recolher')}', style: const TextStyle(fontWeight: FontWeight.bold)),
         Text('Saldo credor a transportar: ${dinheiro('saldoTransportar')}'),
         const SizedBox(height: 8),
