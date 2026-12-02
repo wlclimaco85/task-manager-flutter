@@ -471,11 +471,13 @@ class SecurityMatrix {
       return ModuloAccess.isScreenAllowed(screen);
     }
 
-    // Regra Financeiro Limitado: cliente sem módulo Financeiro completo só pode
-    // VER e BAIXAR em Contas a Pagar; Contas a Receber fica bloqueada.
+    // Regra Financeiro Limitado: restringe as acoes de Contas a Pagar, mas
+    // continua abaixo para exigir a permissao RBAC da role.
     if (screen == AppScreen.contasPagar &&
-        ModuloAccess.financeiroLimitadoContratado) {
-      return action == AppAction.view || action == AppAction.baixar;
+        ModuloAccess.financeiroLimitadoContratado &&
+        action != AppAction.view &&
+        action != AppAction.baixar) {
+      return false;
     }
 
     // Se backend retornou permissões, usa elas (fonte de verdade RBAC).
@@ -656,7 +658,8 @@ const Map<String, Set<AppScreen>> _moduloToScreens = {
     // CNAB / Remessa EDI — integração bancária
     AppScreen.cnabRemessa,
     AppScreen.cobrancaAutomatica, AppScreen.aprovacaoPagamentos,
-    AppScreen.rateioFinanceiro, AppScreen.baixaAutomatica,
+    AppScreen.lancamentosFinanceiros, AppScreen.rateioFinanceiro,
+    AppScreen.baixaAutomatica,
     AppScreen.renegociacao, AppScreen.mensalidades,
   },
   'Notas Fiscais': {
@@ -714,6 +717,31 @@ class ModuloAccess {
   static List<String> _modulosContratados = [];
   static List<String> get modulosContratados => _modulosContratados;
   static bool _loaded = false;
+
+  /// Recursos financeiros que fazem parte da base gratuita do cliente.
+  /// A liberacao do menu/tela aqui remove somente a exigencia do modulo
+  /// Financeiro pago; a permissao da role continua sendo verificada pelo
+  /// PermissionService/SecurityMatrix.
+  static const Set<String> _menuFinanceiroBasicoGratuito = {
+    'conta_bancaria',
+    'contas_pagar',
+    'contas_receber',
+    'formas_pagamento',
+    'centros_custo',
+    'categorias_financeiras',
+    'dashboard_financeiro',
+    'importar_extrato',
+  };
+
+  static const Set<AppScreen> _telasFinanceiroBasicoGratuito = {
+    AppScreen.contasPagar,
+    AppScreen.contasReceber,
+    AppScreen.contasBancarias,
+    AppScreen.contaBancaria,
+    AppScreen.formasPagamento,
+    AppScreen.dashFinanceiroArea,
+    AppScreen.importarExtrato,
+  };
 
   /// Nomes dos modulos da resposta, ignorando os desativados (`ativo == false`).
   /// Sem o campo (backend antigo) o modulo vale como ativo.
@@ -864,6 +892,7 @@ class ModuloAccess {
 
   static bool isScreenAllowed(AppScreen screen) {
     if (!_loaded) return true;
+    if (_telasFinanceiroBasicoGratuito.contains(screen)) return true;
 
     // Verifica se a tela pertence a algum modulo
     bool pertenceAAlgumModulo = false;
@@ -1097,6 +1126,7 @@ class ModuloAccess {
 
   static bool isMenuItemAllowed(String menuItemId) {
     if (!_loaded) return true;
+    if (_menuFinanceiroBasicoGratuito.contains(menuItemId)) return true;
     final modulo = _menuItemToModulo[menuItemId];
     if (modulo == null) return true;
 

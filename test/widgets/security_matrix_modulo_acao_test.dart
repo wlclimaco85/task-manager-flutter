@@ -87,7 +87,7 @@ void main() {
       expect(matrix.canInsert(AppScreen.contasPagar), isFalse);
     });
 
-    test('cliente COM Financeiro Limitado NAO pode VER contasReceber', () {
+    test('cliente COM Financeiro Limitado pode VER contasReceber basico quando a role permite', () {
       final info = buildCliente(
         modulosContratados: ['Financeiro Limitado'],
         permissoes: [
@@ -101,8 +101,119 @@ void main() {
         ],
       );
       final matrix = SecurityMatrix.of(info);
-      // contasReceber pertence ao módulo 'Financeiro' (não ao Limitado).
-      expect(matrix.canView(AppScreen.contasReceber), isFalse);
+      // Contas a Receber faz parte do financeiro basico gratuito; a role
+      // continua sendo obrigatoria, mas o modulo Financeiro pago nao.
+      expect(matrix.canView(AppScreen.contasReceber), isTrue);
+    });
+  });
+
+  group('Financeiro basico gratuito', () {
+    test('Financeiro Limitado nao ignora a negacao da role em contasPagar', () {
+      final info = buildCliente(
+        modulosContratados: ['Financeiro Limitado'],
+        permissoes: [
+          RolePermissaoItem(
+            telaNome: 'Chat',
+            podeVer: true,
+            podeInserir: false,
+            podeEditar: false,
+            podeDeletar: false,
+            podeBaixar: false,
+          ),
+        ],
+      );
+
+      expect(SecurityMatrix.of(info).canView(AppScreen.contasPagar), isFalse);
+    });
+
+    test('menus basicos nao exigem Financeiro e recursos avancados continuam bloqueados', () {
+      buildCliente(modulosContratados: ['NFS-e']);
+
+      const menusBasicos = {
+        'conta_bancaria',
+        'contas_pagar',
+        'contas_receber',
+        'formas_pagamento',
+        'centros_custo',
+        'categorias_financeiras',
+        'dashboard_financeiro',
+        'importar_extrato',
+      };
+
+      for (final menu in menusBasicos) {
+        expect(
+          ModuloAccess.isMenuItemAllowed(menu),
+          isTrue,
+          reason: '$menu deve depender da role, nao do modulo Financeiro pago',
+        );
+      }
+
+      expect(ModuloAccess.isMenuItemAllowed('lancamentos_financeiros'), isFalse);
+      expect(ModuloAccess.isMenuItemAllowed('rateio_financeiro'), isFalse);
+    });
+
+    test('tela basica permitida pela role abre mesmo sem Financeiro contratado', () {
+      final info = buildCliente(
+        modulosContratados: ['NFS-e'],
+        permissoes: [
+          RolePermissaoItem(
+            telaNome: 'ContasReceber',
+            podeVer: true,
+            podeInserir: false,
+            podeEditar: false,
+            podeDeletar: false,
+            podeBaixar: false,
+          ),
+        ],
+      );
+
+      expect(SecurityMatrix.of(info).canView(AppScreen.contasReceber), isTrue);
+    });
+
+    test('dashboard financeiro permitido pela role abre sem Financeiro contratado', () {
+      final info = buildCliente(
+        modulosContratados: ['NFS-e'],
+        permissoes: [
+          RolePermissaoItem(
+            telaNome: 'DashboardFinanceiro',
+            podeVer: true,
+            podeInserir: false,
+            podeEditar: false,
+            podeDeletar: false,
+            podeBaixar: false,
+          ),
+        ],
+      );
+
+      expect(SecurityMatrix.of(info).canView(AppScreen.dashFinanceiroArea), isTrue);
+    });
+
+    test('telas avancadas continuam bloqueadas sem Financeiro contratado', () {
+      final info = buildCliente(
+        modulosContratados: ['NFS-e'],
+        permissoes: [
+          RolePermissaoItem(
+            telaNome: 'LancamentosFinanceiros',
+            podeVer: true,
+            podeInserir: false,
+            podeEditar: false,
+            podeDeletar: false,
+            podeBaixar: false,
+          ),
+          RolePermissaoItem(
+            telaNome: 'RateioFinanceiro',
+            podeVer: true,
+            podeInserir: false,
+            podeEditar: false,
+            podeDeletar: false,
+            podeBaixar: false,
+          ),
+        ],
+      );
+      final matrix = SecurityMatrix.of(info);
+
+      expect(matrix.canView(AppScreen.lancamentosFinanceiros), isFalse);
+      expect(matrix.canView(AppScreen.rateioFinanceiro), isFalse);
     });
   });
 

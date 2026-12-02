@@ -41,9 +41,9 @@ void main() {
   // ========================================================================
 
   group('ModuloAccess.isScreenAllowed — lista vazia = deny', () {
-    test('tela de modulo (contasPagar/Financeiro) NEGADA quando lista vazia', () {
+    test('tela basica contasPagar e gratuita mesmo quando lista vazia', () {
       ModuloAccess.setContratadosParaTeste([]);
-      expect(ModuloAccess.isScreenAllowed(AppScreen.contasPagar), isFalse);
+      expect(ModuloAccess.isScreenAllowed(AppScreen.contasPagar), isTrue);
     });
 
     test('tela de modulo (chamados/Chamados) NEGADA quando lista vazia', () {
@@ -174,7 +174,7 @@ void main() {
       expect(matrix.canView(AppScreen.contasPagar), isTrue);
     });
 
-    test('usuario nao-MASTER com modulos configurados SEM cobrir a tela NAO pode ver contasPagar', () {
+    test('usuario nao-MASTER com role pode ver contasPagar basico sem modulo Financeiro', () {
       final info = buildCliente(
         modulosContratados: ['Chamados'],
         permissoes: [
@@ -188,8 +188,8 @@ void main() {
         ],
       );
       final matrix = SecurityMatrix.of(info);
-      // Com modulos efetivamente configurados, a tela do modulo Financeiro e negada.
-      expect(matrix.canView(AppScreen.contasPagar), isFalse);
+      // A role continua obrigatoria, mas o modulo Financeiro pago nao.
+      expect(matrix.canView(AppScreen.contasPagar), isTrue);
     });
 
     test('usuario nao-MASTER sem modulos PODE ver tela livre (roles)', () {

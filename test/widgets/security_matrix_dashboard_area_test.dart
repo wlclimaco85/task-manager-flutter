@@ -95,21 +95,17 @@ void main() {
       'SecurityMatrix — bloqueio por ModuloAccess/_moduloToScreens prevalece sobre role_permissao (Warning W4)',
       () {
     test(
-        'role_permissao.pode_ver=TRUE para dashFinanceiroArea MAS modulo Financeiro NAO contratado -> canView=false',
+        'dashboard financeiro basico com role nao exige modulo Financeiro pago',
         () {
       final userInfo = buildUserInfo(
           permissoes: [permissao('dashFinanceiroArea')]);
       final matrix = SecurityMatrix.of(userInfo);
 
-      // Simula ModuloAccess carregado SEM o modulo 'Financeiro' contratado —
-      // dashFinanceiroArea pertence a esse modulo (security_matrix.dart),
-      // entao o bloqueio por modulo deve prevalecer mesmo com
-      // role_permissao correta.
+      // Dashboard Financeiro faz parte da base gratuita; a role permanece
+      // obrigatoria, mas o modulo Financeiro pago nao.
       ModuloAccess.setContratadosParaTeste(['Notas Fiscais']);
 
-      expect(matrix.canView(AppScreen.dashFinanceiroArea), isFalse,
-          reason:
-              'Bloqueio por modulo deve prevalecer mesmo com role_permissao.pode_ver=TRUE');
+      expect(matrix.canView(AppScreen.dashFinanceiroArea), isTrue);
     });
 
     test(
