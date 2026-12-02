@@ -62,6 +62,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   String _nomeCliente = '';
   bool _industria = false;
   final _classificacao = TextEditingController();
+  final _inscricoesSt = TextEditingController();
   final _saldoIpi = TextEditingController(text: '0,00');
   bool _incluirCompras = false;
   bool _confirmaCredito = false;
@@ -96,7 +97,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   void dispose() {
     for (final c in [
       _competencia, _saldo, _vencimento, _codigoReceita, _nome, _cpf, _crc, _email, _municipio, _escritorio,
-      _textoCliente, _classificacao, _saldoIpi
+      _textoCliente, _classificacao, _saldoIpi, _inscricoesSt
     ]) {
       c.dispose();
     }
@@ -218,6 +219,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
         'industrial': _industria,
         'classificacaoIndustrial': _industria ? _classificacao.text.trim() : null,
         'saldoCredorIpiAnterior': _industria ? _valorEmReais(_saldoIpi.text) : null,
+        'inscricoesSt': _inscricoes(_inscricoesSt.text),
         'incluirCompras': _incluirCompras,
         'confirmaCreditoCompras': _incluirCompras && _confirmaCredito,
         'cancelamentosConfirmados': _confirmadas.toList(),
@@ -443,6 +445,9 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
           _campo(_saldo, 'Saldo credor do período anterior (R\$)',
               teclado: const TextInputType.numberWithOptions(decimal: true),
               validar: (t) => _valorEmReais(t) == null ? 'Informe um valor como 1.234,56.' : null),
+          const SizedBox(height: 12),
+          _campo(_inscricoesSt, 'Inscrições de substituto em outras UFs (opcional)',
+              validar: (t) => _inscricoes(t) == null ? 'Use UF e inscrição, como SP 123456789; RJ 7777777.' : null),
           _secao('Guia de ICMS'),
           const Text('Obrigatórios só se houver ICMS a recolher.', style: TextStyle(color: GridColors.textMuted)),
           const SizedBox(height: 8),
@@ -541,6 +546,17 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
       _secao('Leia antes de usar'),
       for (final a in (r['avisos'] as List? ?? const [])) _item(Icons.warning_amber, GridColors.warningDark, '$a'),
     ];
+  }
+
+  /// "SP 123456789; RJ:7777" vira a lista do registro 0015. Nulo quando algum item está fora do formato.
+  static List<Map<String, String>>? _inscricoes(String texto) {
+    final lista = <Map<String, String>>[];
+    for (final item in texto.split(';').map((i) => i.trim()).where((i) => i.isNotEmpty)) {
+      final partes = RegExp(r'^([A-Za-z]{2})\s*[: ]\s*([0-9A-Za-z./-]{2,20})$').firstMatch(item);
+      if (partes == null) return null;
+      lista.add({'uf': partes[1]!.toUpperCase(), 'ie': partes[2]!});
+    }
+    return lista;
   }
 
   static String? _obrigatorio(String t) => t.isEmpty ? 'Preencha este campo.' : null;

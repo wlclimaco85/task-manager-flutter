@@ -127,6 +127,27 @@ void main() {
     expect(enviado!['incluirCompras'], false);
   });
 
+  testWidgets('inscrições de substituto são validadas e enviadas', (tester) async {
+    Map<String, dynamic>? enviado;
+    await abrir(tester, (metodo, url, corpo) async {
+      if (metodo == 'GET') return _json(clientes);
+      enviado = jsonDecode(corpo!) as Map<String, dynamic>;
+      return _json({}, 400);
+    });
+    await preencher(tester);
+    final campo = find.widgetWithText(TextFormField, 'Inscrições de substituto em outras UFs (opcional)');
+    await tester.enterText(campo, '123456');
+    await gerar(tester);
+    expect(enviado, isNull);
+
+    await tester.enterText(campo, 'sp 123.456.789; RJ:7777777');
+    await gerar(tester);
+    expect(enviado!['inscricoesSt'], [
+      {'uf': 'SP', 'ie': '123.456.789'},
+      {'uf': 'RJ', 'ie': '7777777'},
+    ]);
+  });
+
   testWidgets('com pendências não oferece download, em tela de celular', (tester) async {
     await abrir(tester, (metodo, url, corpo) async {
       if (metodo == 'GET') return _json(clientes);
