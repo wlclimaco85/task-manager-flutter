@@ -62,6 +62,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   String _nomeCliente = '';
   bool _industria = false;
   bool _incluirCompras = false;
+  bool _confirmaCredito = false;
   /// Canceladas que o usuário declarou ter conferido na SEFAZ. Vale só para o formulário atual.
   final Set<String> _confirmadas = {};
   bool _conferiu = false;
@@ -214,6 +215,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
         'retificadora': _retificadora,
         'industrial': _industria,
         'incluirCompras': _incluirCompras,
+        'confirmaCreditoCompras': _incluirCompras && _confirmaCredito,
         'cancelamentosConfirmados': _confirmadas.toList(),
         'saldoCredorAnterior': _valorEmReais(_saldo.text),
         'vencimento': vencimento == null ? null : DateFormat('yyyy-MM-dd').format(vencimento),
@@ -401,10 +403,26 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
             onChanged: _gerando
                 ? null
                 : (v) {
-                    setState(() => _incluirCompras = v ?? false);
+                    setState(() {
+                      _incluirCompras = v ?? false;
+                      if (!_incluirCompras) _confirmaCredito = false;
+                    });
                     _mudou();
                   },
           ),
+          if (_incluirCompras)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('Confirmo: são compras para comercialização (o ICMS destacado vira crédito)'),
+              value: _confirmaCredito,
+              onChanged: _gerando
+                  ? null
+                  : (v) {
+                      setState(() => _confirmaCredito = v ?? false);
+                      _mudou();
+                    },
+            ),
           _campo(_saldo, 'Saldo credor do período anterior (R\$)',
               teclado: const TextInputType.numberWithOptions(decimal: true),
               validar: (t) => _valorEmReais(t) == null ? 'Informe um valor como 1.234,56.' : null),
