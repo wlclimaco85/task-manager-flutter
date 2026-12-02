@@ -105,6 +105,28 @@ void main() {
     expect(find.text('Os dados mudaram. Gere a prévia novamente.'), findsOneWidget);
   });
 
+  testWidgets('indústria pede a classificação do IPI e a envia, sem as compras', (tester) async {
+    Map<String, dynamic>? enviado;
+    await abrir(tester, (metodo, url, corpo) async {
+      if (metodo == 'GET') return _json(clientes);
+      enviado = jsonDecode(corpo!) as Map<String, dynamic>;
+      return _json({}, 400);
+    });
+    await preencher(tester);
+    await tester.tap(find.textContaining('indústria ou equiparado'));
+    await tester.pumpAndSettle();
+    await gerar(tester);
+    expect(enviado, isNull);
+    expect(find.text('Informe de 00 a 10, ou 99.'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Classificação do IPI (tabela 4.5.5)'), '00');
+    await gerar(tester);
+    expect(enviado!['industrial'], true);
+    expect(enviado!['classificacaoIndustrial'], '00');
+    expect(enviado!['saldoCredorIpiAnterior'], 0);
+    expect(enviado!['incluirCompras'], false);
+  });
+
   testWidgets('com pendências não oferece download, em tela de celular', (tester) async {
     await abrir(tester, (metodo, url, corpo) async {
       if (metodo == 'GET') return _json(clientes);

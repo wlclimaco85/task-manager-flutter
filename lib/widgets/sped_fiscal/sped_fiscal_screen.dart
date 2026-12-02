@@ -61,6 +61,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   final _textoCliente = TextEditingController();
   String _nomeCliente = '';
   bool _industria = false;
+  final _classificacao = TextEditingController();
+  final _saldoIpi = TextEditingController(text: '0,00');
   bool _incluirCompras = false;
   bool _confirmaCredito = false;
   /// Canceladas que o usuário declarou ter conferido na SEFAZ. Vale só para o formulário atual.
@@ -94,7 +96,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   void dispose() {
     for (final c in [
       _competencia, _saldo, _vencimento, _codigoReceita, _nome, _cpf, _crc, _email, _municipio, _escritorio,
-      _textoCliente
+      _textoCliente, _classificacao, _saldoIpi
     ]) {
       c.dispose();
     }
@@ -214,6 +216,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
         'perfil': _perfil,
         'retificadora': _retificadora,
         'industrial': _industria,
+        'classificacaoIndustrial': _industria ? _classificacao.text.trim() : null,
+        'saldoCredorIpiAnterior': _industria ? _valorEmReais(_saldoIpi.text) : null,
         'incluirCompras': _incluirCompras,
         'confirmaCreditoCompras': _incluirCompras && _confirmaCredito,
         'cancelamentosConfirmados': _confirmadas.toList(),
@@ -391,16 +395,29 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
             onChanged: _gerando
                 ? null
                 : (v) {
-                    setState(() => _industria = v ?? false);
+                    setState(() {
+                      _industria = v ?? false;
+                      // Compras de indústria (crédito de IPI) não são cobertas.
+                      if (_industria) _incluirCompras = _confirmaCredito = false;
+                    });
                     _mudou();
                   },
           ),
+          if (_industria)
+            _linha(largura, [
+              _campo(_classificacao, 'Classificação do IPI (tabela 4.5.5)',
+                  teclado: TextInputType.number,
+                  validar: (t) => RegExp(r'^(0\d|10|99)$').hasMatch(t) ? null : 'Informe de 00 a 10, ou 99.'),
+              _campo(_saldoIpi, 'Saldo credor anterior do IPI (R\$)',
+                  teclado: const TextInputType.numberWithOptions(decimal: true),
+                  validar: (t) => _valorEmReais(t) == null ? 'Informe um valor como 1.234,56.' : null),
+            ]),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             title: const Text('Incluir as compras (NF-e recebidas no cofre DF-e) e o crédito de ICMS'),
             value: _incluirCompras,
-            onChanged: _gerando
+            onChanged: _gerando || _industria
                 ? null
                 : (v) {
                     setState(() {
