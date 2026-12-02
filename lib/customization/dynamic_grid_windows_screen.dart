@@ -464,7 +464,7 @@ class DynamicGridWindowsScreenState<T>
     final f = fn.toLowerCase();
     if (f == 'senha' || f.endsWith('_senha') || f == 'password')
       return FieldType.password;
-    if (f == 'email' || f.endsWith('_email')) return FieldType.email;
+    if (nomeIndicaEmail(tft, f)) return FieldType.email;
     if (f == 'cpf' || f.endsWith('_cpf')) return FieldType.cpfCnpj;
     if (f == 'cnpj' || f.endsWith('_cnpj')) return FieldType.cpfCnpj;
     if (f == 'cpfcnpj' || f == 'cpf_cnpj' || f == 'documento')
