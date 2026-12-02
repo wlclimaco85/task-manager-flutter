@@ -16,6 +16,7 @@ import 'filiais_parceiro_screen.dart';
 import '../../../widgets/finance/cnab_config_screen.dart';
 import '../../../widgets/smtp_config_tab.dart';
 import '../../../widgets/transporte_config_tab.dart';
+import '../../../widgets/sped_fiscal/inscricoes_st_tab.dart';
 
 class WebParceiroDetailScreen extends StatelessWidget {
   final Map<String, dynamic> item;
@@ -319,6 +320,11 @@ class WebParceiroDetailScreen extends StatelessWidget {
             parceiroId: parceiroId,
             nome: parceiroNome,
           ),
+        ),
+        RelatedGridTab(
+          title: 'Substituto tributário',
+          icon: Icons.badge_outlined,
+          customWidget: InscricoesStTab(parceiroId: parceiroId, empresaId: empresaIdInt),
         ),
         // ── Séries NF-e do Parceiro ──────────────────────────────────────
         RelatedGridTab(

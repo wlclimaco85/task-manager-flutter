@@ -9,12 +9,13 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../services/session_expired_handler.dart';
-import '../../utils/api_links.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/file_saver_compat.dart';
 import '../../utils/grid_colors.dart';
-import '../../utils/tenant_context.dart';
 import '../user_banners.dart';
+import 'inscricoes_st_tab.dart';
+
+export 'inscricoes_st_tab.dart' show PedidoSped;
 
 typedef _Json = Map<String, dynamic>;
 
@@ -22,8 +23,6 @@ const _semAcesso = 'Você não tem acesso a esta tela. Solicite ao administrador
 const _avisoFixo = 'Só notas emitidas pelo cliente, sem compras nem créditos: o imposto tende a sair maior que o real. '
     'O arquivo não é validado no PVA da Receita. Não transmita sem a conferência do contador.';
 
-/// Chamada ao servidor: método, URL e corpo.
-typedef PedidoSped = Future<http.Response> Function(String metodo, String url, String? corpo);
 typedef SalvarArquivo = Future<void> Function(String nome, Uint8List bytes);
 
 /// Prévia da EFD ICMS/IPI (SPED Fiscal) de um cliente, com as notas que ele emitiu.
@@ -111,24 +110,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
     super.dispose();
   }
 
-  String _endereco(String caminho) =>
-      Uri.parse('${ApiLinks.baseUrl}/api/sped-fiscal$caminho').replace(queryParameters: {
-        'skipTenantParceiro': 'true',
-        if (TenantContext.empresaId != null) 'empresaId': '${TenantContext.empresaId}',
-      }).toString();
-
-  static Future<http.Response> _peloServidor(String metodo, String url, String? corpo) {
-    final uri = Uri.parse(TenantContext.applyToUrl(url));
-    final pedido = switch (metodo) {
-      'POST' => http.post(uri, headers: TenantContext.jsonHeaders, body: corpo),
-      'PUT' => http.put(uri, headers: TenantContext.jsonHeaders, body: corpo),
-      _ => http.get(uri, headers: TenantContext.jsonHeaders),
-    };
-    return pedido.timeout(const Duration(seconds: 120));
-  }
-
   Future<http.Response> _pedir(String metodo, String url, [Object? corpo]) async {
-    final r = await (widget.pedir ?? _peloServidor)(metodo, url, corpo == null ? null : jsonEncode(corpo));
+    final r = await (widget.pedir ?? pedirSpedAoServidor)(metodo, url, corpo == null ? null : jsonEncode(corpo));
     if (r.statusCode == 401) SessionExpiredHandler.handle();
     return r;
   }
@@ -153,7 +136,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
     List<_Json>? clientes;
     String? erro;
     try {
-      final r = await _pedir('GET', _endereco('/clientes'));
+      final r = await _pedir('GET', enderecoSped('/clientes'));
       if (r.statusCode == 200) {
         clientes = ((jsonDecode(utf8.decode(r.bodyBytes)) as _Json)['clientes'] as List).cast<_Json>();
       } else {
@@ -184,11 +167,9 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
     String? texto;
     String? erro;
     try {
-      final r = await _pedir('GET', _endereco('/clientes/$cliente/inscricoes-st'));
+      final r = await _pedir('GET', enderecoSped('/clientes/$cliente/inscricoes-st'));
       if (r.statusCode == 200) {
-        texto = ((jsonDecode(utf8.decode(r.bodyBytes)) as _Json)['inscricoesSt'] as List)
-            .map((i) => '${i['uf']} ${i['ie']}')
-            .join('; ');
+        texto = textoInscricoesSt(r);
       } else {
         AppLogger.i.warn('SPED: inscrições recusadas (${r.statusCode})');
         erro = _mensagemDe(r, 'Não foi possível ler as inscrições salvas do cliente.');
@@ -207,7 +188,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   }
 
   Future<void> _salvarInscricoes() async {
-    final lista = _inscricoes(_inscricoesSt.text);
+    final lista = lerInscricoesSt(_inscricoesSt.text);
     if (lista == null) {
       _formulario.currentState!.validate();
       return;
@@ -216,7 +197,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
     setState(() => _salvandoInscricoes = true);
     var mensagem = 'Inscrições salvas no cadastro do cliente.';
     try {
-      final r = await _pedir('PUT', _endereco('/clientes/$_cliente/inscricoes-st'), lista);
+      final r = await _pedir('PUT', enderecoSped('/clientes/$_cliente/inscricoes-st'), lista);
       if (r.statusCode != 200) {
         AppLogger.i.warn('SPED: gravação de inscrições recusada (${r.statusCode})');
         mensagem = r.statusCode == 403
@@ -281,7 +262,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
     _Json? corpo;
     try {
       final vencimento = _data(_vencimento.text);
-      final r = await _pedir('POST', _endereco('/previa'), {
+      final r = await _pedir('POST', enderecoSped('/previa'), {
         'clienteId': _cliente,
         'competencia': _competencia.text.trim(),
         'perfil': _perfil,
@@ -289,7 +270,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
         'industrial': _industria,
         'classificacaoIndustrial': _industria ? _classificacao.text.trim() : null,
         'saldoCredorIpiAnterior': _industria ? _valorEmReais(_saldoIpi.text) : null,
-        'inscricoesSt': _inscricoes(_inscricoesSt.text),
+        'inscricoesSt': lerInscricoesSt(_inscricoesSt.text),
         'incluirCompras': _incluirCompras,
         'confirmaCreditoCompras': _incluirCompras && _confirmaCredito,
         'cancelamentosConfirmados': _confirmadas.toList(),
@@ -519,7 +500,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
           const SizedBox(height: 12),
           _campo(_inscricoesSt, 'Inscrições de substituto em outras UFs (opcional)',
               ativo: !_carregandoInscricoes,
-              validar: (t) => _inscricoes(t) == null ? 'Use UF e inscrição, como SP 123456789; RJ 7777777.' : null),
+              validar: (t) => lerInscricoesSt(t) == null ? erroFormatoInscricoesSt : null),
           if (_carregandoInscricoes) const LinearProgressIndicator(minHeight: 3),
           if (_erroInscricoes != null) ...[
             const SizedBox(height: 8),
@@ -636,17 +617,6 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
       _secao('Leia antes de usar'),
       for (final a in (r['avisos'] as List? ?? const [])) _item(Icons.warning_amber, GridColors.warningDark, '$a'),
     ];
-  }
-
-  /// "SP 123456789; RJ:7777" vira a lista do registro 0015. Nulo quando algum item está fora do formato.
-  static List<Map<String, String>>? _inscricoes(String texto) {
-    final lista = <Map<String, String>>[];
-    for (final item in texto.split(';').map((i) => i.trim()).where((i) => i.isNotEmpty)) {
-      final partes = RegExp(r'^([A-Za-z]{2})\s*[: ]\s*([0-9A-Za-z./-]{2,20})$').firstMatch(item);
-      if (partes == null) return null;
-      lista.add({'uf': partes[1]!.toUpperCase(), 'ie': partes[2]!});
-    }
-    return lista;
   }
 
   static String? _obrigatorio(String t) => t.isEmpty ? 'Preencha este campo.' : null;

@@ -13,6 +13,7 @@ import '../../../web/screens/comunicado_componente_screen.dart'
 import '../certificado_empresa_screen.dart';
 import '../ged_arquivos_screen.dart';
 import '../../../widgets/transporte_config_tab.dart';
+import '../../../widgets/sped_fiscal/inscricoes_st_tab.dart';
 import 'modulo_cobranca_screen.dart';
 
 class WindowsParceiroDetailScreen extends StatelessWidget {
@@ -281,6 +282,11 @@ class WindowsParceiroDetailScreen extends StatelessWidget {
             parceiroId: parceiroId,
             nome: parceiroNome,
           ),
+        ),
+        RelatedGridTab(
+          title: 'Substituto tributário',
+          icon: Icons.badge_outlined,
+          customWidget: InscricoesStTab(parceiroId: parceiroId, empresaId: empresaIdInt),
         ),
         RelatedGridTab(
           title: 'Series NF-e',
