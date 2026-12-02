@@ -149,12 +149,7 @@ Future<bool> _carregarEstadoInicial() async {
     } catch (e, s) {
       _logErr('ModuloAccess.load', e, s);
     }
-    try {
-      await AlertaPollingService.instance.iniciar();
-      _log('AlertaPollingService.iniciar ok');
-    } catch (e, s) {
-      _logErr('AlertaPollingService.iniciar', e, s);
-    }
+    AlertaPollingService.instance.iniciarEmSegundoPlano();
   }
 
   _log('runApp');

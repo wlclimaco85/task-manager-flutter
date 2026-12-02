@@ -223,11 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await AuthUtility.setUserInfo(model);
       ModuloAccess.reset();
       await ModuloAccess.load();
-      try {
-        await AlertaPollingService.instance.iniciar();
-      } catch (e) {
-        debugPrint('[Login] erro ao iniciar AlertaPollingService: $e');
-      }
+      AlertaPollingService.instance.iniciarEmSegundoPlano();
 
       if (mounted) {
         setState(() => _loginStepMessage = 'Conectando serviços e notificações...');
