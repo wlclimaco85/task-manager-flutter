@@ -63,6 +63,12 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   bool _industria = false;
   final _classificacao = TextEditingController();
   final _inscricoesSt = TextEditingController();
+  // Inscrições guardadas no cadastro do cliente escolhido.
+  bool _carregandoInscricoes = false;
+  bool _inscricoesLidas = false;
+  bool _salvandoInscricoes = false;
+  String? _erroInscricoes;
+  int _leituraInscricoes = 0;
   final _saldoIpi = TextEditingController(text: '0,00');
   bool _incluirCompras = false;
   bool _confirmaCredito = false;
@@ -88,6 +94,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
       if (_cliente != null && _textoCliente.text != _nomeCliente) {
         _cliente = null;
         _mudou();
+        _carregarInscricoes(null); // as inscrições eram do cliente anterior
       }
     });
     _carregarClientes();
@@ -112,9 +119,11 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
 
   static Future<http.Response> _peloServidor(String metodo, String url, String? corpo) {
     final uri = Uri.parse(TenantContext.applyToUrl(url));
-    final pedido = metodo == 'POST'
-        ? http.post(uri, headers: TenantContext.jsonHeaders, body: corpo)
-        : http.get(uri, headers: TenantContext.jsonHeaders);
+    final pedido = switch (metodo) {
+      'POST' => http.post(uri, headers: TenantContext.jsonHeaders, body: corpo),
+      'PUT' => http.put(uri, headers: TenantContext.jsonHeaders, body: corpo),
+      _ => http.get(uri, headers: TenantContext.jsonHeaders),
+    };
     return pedido.timeout(const Duration(seconds: 120));
   }
 
@@ -160,6 +169,67 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
       _clientes = clientes;
       _erroClientes = erro;
     });
+  }
+
+  /// Preenche o campo com o que está no cadastro do cliente. Sem cliente, só limpa.
+  Future<void> _carregarInscricoes(int? cliente) async {
+    final leitura = ++_leituraInscricoes;
+    setState(() {
+      _inscricoesSt.clear();
+      _inscricoesLidas = false;
+      _erroInscricoes = null;
+      _carregandoInscricoes = cliente != null;
+    });
+    if (cliente == null) return;
+    String? texto;
+    String? erro;
+    try {
+      final r = await _pedir('GET', _endereco('/clientes/$cliente/inscricoes-st'));
+      if (r.statusCode == 200) {
+        texto = ((jsonDecode(utf8.decode(r.bodyBytes)) as _Json)['inscricoesSt'] as List)
+            .map((i) => '${i['uf']} ${i['ie']}')
+            .join('; ');
+      } else {
+        AppLogger.i.warn('SPED: inscrições recusadas (${r.statusCode})');
+        erro = _mensagemDe(r, 'Não foi possível ler as inscrições salvas do cliente.');
+      }
+    } catch (e, st) {
+      AppLogger.i.error('SPED: falha ao ler inscrições (${e.runtimeType})', st);
+      erro = 'Não foi possível ler as inscrições salvas do cliente.';
+    }
+    if (!mounted || leitura != _leituraInscricoes) return;
+    setState(() {
+      _carregandoInscricoes = false;
+      _inscricoesLidas = texto != null;
+      _erroInscricoes = erro;
+      if (texto != null) _inscricoesSt.text = texto;
+    });
+  }
+
+  Future<void> _salvarInscricoes() async {
+    final lista = _inscricoes(_inscricoesSt.text);
+    if (lista == null) {
+      _formulario.currentState!.validate();
+      return;
+    }
+    final avisos = ScaffoldMessenger.of(context);
+    setState(() => _salvandoInscricoes = true);
+    var mensagem = 'Inscrições salvas no cadastro do cliente.';
+    try {
+      final r = await _pedir('PUT', _endereco('/clientes/$_cliente/inscricoes-st'), lista);
+      if (r.statusCode != 200) {
+        AppLogger.i.warn('SPED: gravação de inscrições recusada (${r.statusCode})');
+        mensagem = r.statusCode == 403
+            ? 'Sem permissão para salvar no cadastro.'
+            : _mensagemDe(r, 'Não foi possível salvar as inscrições.');
+      }
+    } catch (e, st) {
+      AppLogger.i.error('SPED: falha ao salvar inscrições (${e.runtimeType})', st);
+      mensagem = 'Não foi possível salvar as inscrições.';
+    }
+    if (!mounted) return;
+    setState(() => _salvandoInscricoes = false);
+    avisos.showSnackBar(SnackBar(content: Text(mensagem)));
   }
 
   /// Qualquer mudança no formulário invalida o que foi gerado antes.
@@ -358,6 +428,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
                 _cliente = id;
                 campo.didChange(id);
                 _mudou();
+                _carregarInscricoes(id);
               },
             ),
           ),
@@ -447,7 +518,26 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
               validar: (t) => _valorEmReais(t) == null ? 'Informe um valor como 1.234,56.' : null),
           const SizedBox(height: 12),
           _campo(_inscricoesSt, 'Inscrições de substituto em outras UFs (opcional)',
+              ativo: !_carregandoInscricoes,
               validar: (t) => _inscricoes(t) == null ? 'Use UF e inscrição, como SP 123456789; RJ 7777777.' : null),
+          if (_carregandoInscricoes) const LinearProgressIndicator(minHeight: 3),
+          if (_erroInscricoes != null) ...[
+            const SizedBox(height: 8),
+            Semantics(
+                liveRegion: true,
+                child: _faixa(Icons.error, GridColors.errorDark, GridColors.errorLight, _erroInscricoes!)),
+            TextButton(onPressed: () => _carregarInscricoes(_cliente), child: const Text('Ler de novo')),
+          ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+              // Só depois de ler o cadastro: salvar antes apagaria o que já está lá.
+              onPressed: _inscricoesLidas && !_salvandoInscricoes && !_gerando ? _salvarInscricoes : null,
+              icon: const Icon(Icons.save),
+              label: const Text('Salvar inscrições no cadastro do cliente'),
+            ),
+          ),
           _secao('Guia de ICMS'),
           const Text('Obrigatórios só se houver ICMS a recolher.', style: TextStyle(color: GridColors.textMuted)),
           const SizedBox(height: 8),
@@ -480,7 +570,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
           ]),
         ]),
       ),
-      _botao(_gerando ? 'Gerando prévia...' : 'Gerar prévia', _gerando ? null : _gerar),
+      _botao(_gerando ? 'Gerando prévia...' : 'Gerar prévia', _gerando || _carregandoInscricoes ? null : _gerar),
       const SizedBox(height: 12),
       if (_gerando) const LinearProgressIndicator(minHeight: 3),
       if (_desatualizado && !_gerando)
@@ -562,10 +652,10 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   static String? _obrigatorio(String t) => t.isEmpty ? 'Preencha este campo.' : null;
 
   Widget _campo(TextEditingController controle, String rotulo,
-          {String? Function(String)? validar, TextInputType? teclado}) =>
+          {String? Function(String)? validar, TextInputType? teclado, bool ativo = true}) =>
       TextFormField(
         controller: controle,
-        enabled: !_gerando,
+        enabled: !_gerando && ativo,
         keyboardType: teclado,
         onChanged: (_) => _mudou(),
         decoration: InputDecoration(labelText: rotulo, border: const OutlineInputBorder(), errorMaxLines: 3),

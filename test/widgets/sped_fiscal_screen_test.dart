@@ -9,11 +9,17 @@ http.Response _json(Object corpo, [int status = 200]) =>
     http.Response.bytes(utf8.encode(jsonEncode(corpo)), status);
 
 void main() {
-  Future<void> abrir(WidgetTester tester, PedidoSped pedir, {SalvarArquivo? salvar, Size? tamanho}) async {
+  Future<void> abrir(WidgetTester tester, PedidoSped pedir, {SalvarArquivo? salvar, Size? tamanho, bool inscricoes = false}) async {
     tester.view.physicalSize = tamanho ?? const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(home: SpedFiscalScreen(pedir: pedir, salvar: salvar)));
+    // Cadastro sem inscrições; quem testa as inscrições passa inscricoes: true e responde.
+    await tester.pumpWidget(MaterialApp(
+        home: SpedFiscalScreen(
+            pedir: (metodo, url, corpo) async => !inscricoes && url.contains('/inscricoes-st')
+                ? _json({'inscricoesSt': []})
+                : pedir(metodo, url, corpo),
+            salvar: salvar)));
     await tester.pumpAndSettle();
   }
 
@@ -125,6 +131,56 @@ void main() {
     expect(enviado!['classificacaoIndustrial'], '00');
     expect(enviado!['saldoCredorIpiAnterior'], 0);
     expect(enviado!['incluirCompras'], false);
+  });
+
+  testWidgets('lê as inscrições do cadastro e salva a lista editada', (tester) async {
+    Object? gravado;
+    await abrir(tester, inscricoes: true, (metodo, url, corpo) async {
+      if (metodo == 'PUT') {
+        gravado = jsonDecode(corpo!);
+        return _json({'inscricoesSt': gravado!});
+      }
+      if (url.contains('/clientes/5/inscricoes-st')) {
+        return _json({
+          'inscricoesSt': [
+            {'uf': 'MG', 'ie': '987'}
+          ]
+        });
+      }
+      return _json(clientes);
+    });
+    await preencher(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('MG 987'), findsOneWidget);
+
+    await tester.enterText(find.text('MG 987'), 'MG 987; SP 123456');
+    final salvar = find.text('Salvar inscrições no cadastro do cliente');
+    await tester.ensureVisible(salvar);
+    await tester.tap(salvar);
+    await tester.pumpAndSettle();
+
+    expect(gravado, [
+      {'uf': 'MG', 'ie': '987'},
+      {'uf': 'SP', 'ie': '123456'},
+    ]);
+    expect(find.text('Inscrições salvas no cadastro do cliente.'), findsOneWidget);
+  });
+
+  testWidgets('sem ler o cadastro não deixa salvar por cima', (tester) async {
+    final metodos = <String>[];
+    await abrir(tester, inscricoes: true, (metodo, url, corpo) async {
+      metodos.add(metodo);
+      return url.contains('/inscricoes-st') ? _json({}, 500) : _json(clientes);
+    });
+    await preencher(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Não foi possível ler as inscrições salvas do cliente.'), findsOneWidget);
+
+    final salvar = find.text('Salvar inscrições no cadastro do cliente');
+    await tester.ensureVisible(salvar);
+    await tester.tap(salvar, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(metodos, isNot(contains('PUT')));
   });
 
   testWidgets('inscrições de substituto são validadas e enviadas', (tester) async {

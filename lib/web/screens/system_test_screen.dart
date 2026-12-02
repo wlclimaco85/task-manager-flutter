@@ -521,6 +521,9 @@ class _CrudTestTabState extends State<_CrudTestTab> {
         steps: [
           _TestStep(_HttpMethod.get, '/clientes', 200),
           _TestStep(_HttpMethod.post, '/previa', 400, payloadKey: 'sped_previa_invalida'),
+          // Cliente inexistente e corpo inválido: provam as rotas sem apagar inscrição de ninguém.
+          _TestStep(_HttpMethod.get, '/clientes/0/inscricoes-st', 404),
+          _TestStep(_HttpMethod.put, '/clientes/0/inscricoes-st', 400, payloadKey: 'sped_previa_invalida'),
         ],
       ),
       // ================= Other =================
