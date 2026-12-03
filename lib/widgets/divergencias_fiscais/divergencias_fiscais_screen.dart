@@ -251,7 +251,7 @@ class _DivergenciasFiscaisScreenState extends State<DivergenciasFiscaisScreen> {
                     ]),
                     const SizedBox(height: 8),
                     if (visiveis.isEmpty)
-                      _texto(_parceiroId != null
+                      _texto(_parceiroId != null && !(_itens ?? const <_Json>[]).any((i) => i['parceiroId'] == _parceiroId)
                           ? '${_parceiroNome ?? "Este parceiro"} não tem divergência: nenhuma NF-e autorizada no período.'
                           : 'Nenhum cliente corresponde aos filtros.'),
                   ],
