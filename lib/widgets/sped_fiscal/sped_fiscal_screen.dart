@@ -25,6 +25,30 @@ const _avisoFixo = 'Só notas emitidas pelo cliente, sem compras nem créditos: 
 
 typedef SalvarArquivo = Future<void> Function(String nome, Uint8List bytes);
 
+const erroFormatoUsoProprio = 'Uma nota por linha: chave de 44 dígitos; consumo ou ativo; DIFAL (ex.: 12,34).';
+
+/// Notas de compra marcadas como uso, consumo ou ativo. Texto vazio vira lista vazia; linha errada devolve null.
+List<Map<String, Object>>? lerUsoProprio(String texto) {
+  final notas = <Map<String, Object>>[];
+  for (final linha in texto.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty)) {
+    final partes = linha.split(';').map((p) => p.trim()).toList();
+    if (partes.length != 3) return null;
+    final chave = partes[0].replaceAll(' ', '');
+    final tipo = partes[1].toLowerCase();
+    if (!RegExp(r'^\d{44}$').hasMatch(chave) ||
+        (tipo != 'consumo' && tipo != 'ativo') ||
+        !RegExp(r'^(\d{1,3}(\.\d{3})*|\d+)(,\d{1,2})?$').hasMatch(partes[2])) {
+      return null;
+    }
+    notas.add({
+      'chave': chave,
+      'ativo': tipo == 'ativo',
+      'difal': num.parse(partes[2].replaceAll('.', '').replaceAll(',', '.')),
+    });
+  }
+  return notas;
+}
+
 /// Prévia da EFD ICMS/IPI (SPED Fiscal) de um cliente, com as notas que ele emitiu.
 class SpedFiscalScreen extends StatefulWidget {
   /// true quando a tela é aberta pelo menu do celular.
@@ -71,6 +95,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   final _saldoIpi = TextEditingController(text: '0,00');
   bool _incluirCompras = false;
   bool _confirmaCredito = false;
+  final _usoProprio = TextEditingController();
+  final _ajusteDifal = TextEditingController();
   /// Canceladas que o usuário declarou ter conferido na SEFAZ. Vale só para o formulário atual.
   final Set<String> _confirmadas = {};
   bool _conferiu = false;
@@ -103,7 +129,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   void dispose() {
     for (final c in [
       _competencia, _saldo, _vencimento, _codigoReceita, _nome, _cpf, _crc, _email, _municipio, _escritorio,
-      _textoCliente, _classificacao, _saldoIpi, _inscricoesSt
+      _textoCliente, _classificacao, _saldoIpi, _inscricoesSt, _usoProprio, _ajusteDifal
     ]) {
       c.dispose();
     }
@@ -273,6 +299,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
         'inscricoesSt': lerInscricoesSt(_inscricoesSt.text),
         'incluirCompras': _incluirCompras,
         'confirmaCreditoCompras': _incluirCompras && _confirmaCredito,
+        'comprasUsoProprio': _incluirCompras ? lerUsoProprio(_usoProprio.text) : const [],
+        'codigoAjusteDifal': _incluirCompras ? _ajusteDifal.text.trim().toUpperCase() : null,
         'cancelamentosConfirmados': _confirmadas.toList(),
         'saldoCredorAnterior': _valorEmReais(_saldo.text),
         'vencimento': vencimento == null ? null : DateFormat('yyyy-MM-dd').format(vencimento),
@@ -407,6 +435,9 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
               onSelected: (id) {
                 _nomeCliente = id == null ? '' : '${clientes.firstWhere((c) => c['id'] == id)['nome']}';
                 _cliente = id;
+                // Notas e código do E111 são do cliente (e do estado dele).
+                _usoProprio.clear();
+                _ajusteDifal.clear();
                 campo.didChange(id);
                 _mudou();
                 _carregarInscricoes(id);
@@ -485,7 +516,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('Confirmo: são compras para comercialização (o ICMS destacado vira crédito)'),
+              title: const Text('Confirmo: são compras para comercialização (o ICMS destacado vira crédito), '
+                  'menos as listadas abaixo'),
               value: _confirmaCredito,
               onChanged: _gerando
                   ? null
@@ -494,6 +526,21 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
                       _mudou();
                     },
             ),
+          if (_incluirCompras) ...[
+            _campo(_usoProprio, 'Compras de uso, consumo ou ativo (opcional): chave; consumo ou ativo; DIFAL',
+                linhas: 4,
+                teclado: TextInputType.multiline,
+                validar: (t) => lerUsoProprio(t) == null ? erroFormatoUsoProprio : null),
+            const SizedBox(height: 12),
+            _campo(_ajusteDifal, 'Código de ajuste do DIFAL no E111 (tabela 5.1.1 do estado)', validar: (t) {
+              if (t.isEmpty) {
+                final temDifal = (lerUsoProprio(_usoProprio.text) ?? const []).any((n) => (n['difal'] as num) > 0);
+                return temDifal ? 'Informe o código de ajuste do DIFAL.' : null;
+              }
+              return RegExp(r'^[A-Za-z]{2}0[05]\d{4}$').hasMatch(t) ? null : 'Ex.: MG000001 ou MG050001.';
+            }),
+            const SizedBox(height: 12),
+          ],
           _campo(_saldo, 'Saldo credor do período anterior (R\$)',
               teclado: const TextInputType.numberWithOptions(decimal: true),
               validar: (t) => _valorEmReais(t) == null ? 'Informe um valor como 1.234,56.' : null),
@@ -622,9 +669,10 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   static String? _obrigatorio(String t) => t.isEmpty ? 'Preencha este campo.' : null;
 
   Widget _campo(TextEditingController controle, String rotulo,
-          {String? Function(String)? validar, TextInputType? teclado, bool ativo = true}) =>
+          {String? Function(String)? validar, TextInputType? teclado, bool ativo = true, int linhas = 1}) =>
       TextFormField(
         controller: controle,
+        maxLines: linhas,
         enabled: !_gerando && ativo,
         keyboardType: teclado,
         onChanged: (_) => _mudou(),

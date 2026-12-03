@@ -204,6 +204,36 @@ void main() {
     ]);
   });
 
+  testWidgets('compras de uso e ativo são validadas e enviadas com o código do DIFAL', (tester) async {
+    final enviados = <Map<String, dynamic>>[];
+    await abrir(tester, (metodo, url, corpo) async {
+      if (metodo == 'GET') return _json(clientes);
+      enviados.add(jsonDecode(corpo!) as Map<String, dynamic>);
+      return _json({'erro': 'x'}, 400);
+    });
+    await preencher(tester);
+    await tester.ensureVisible(find.textContaining('Incluir as compras'));
+    await tester.tap(find.textContaining('Incluir as compras'));
+    await tester.pumpAndSettle();
+    final notas = find.widgetWithText(
+        TextFormField, 'Compras de uso, consumo ou ativo (opcional): chave; consumo ou ativo; DIFAL');
+    final codigo = find.widgetWithText(TextFormField, 'Código de ajuste do DIFAL no E111 (tabela 5.1.1 do estado)');
+    final chave = '3' * 44;
+    await tester.enterText(notas, '$chave; ativo; 1.234,50');
+    await gerar(tester);
+    expect(enviados, isEmpty);
+    expect(find.text('Informe o código de ajuste do DIFAL.'), findsOneWidget);
+
+    await tester.enterText(codigo, 'mg000001');
+    await gerar(tester);
+    expect(enviados.single['comprasUsoProprio'], [
+      {'chave': chave, 'ativo': true, 'difal': 1234.5}
+    ]);
+    expect(enviados.single['codigoAjusteDifal'], 'MG000001');
+    expect(lerUsoProprio('123; consumo; 1'), isNull);
+    expect(lerUsoProprio('$chave; revenda; 1'), isNull);
+  });
+
   testWidgets('com pendências não oferece download, em tela de celular', (tester) async {
     await abrir(tester, (metodo, url, corpo) async {
       if (metodo == 'GET') return _json(clientes);
