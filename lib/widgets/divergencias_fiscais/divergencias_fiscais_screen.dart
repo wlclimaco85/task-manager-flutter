@@ -9,6 +9,7 @@ import '../../utils/api_links.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/grid_colors.dart';
 import '../../utils/tenant_context.dart';
+import '../filtro_empresa_parceiro.dart';
 import '../user_banners.dart';
 
 typedef _Json = Map<String, dynamic>;
@@ -44,7 +45,10 @@ class DivergenciasFiscaisScreen extends StatefulWidget {
   /// Substituível em teste.
   final DateTime? hoje;
 
-  const DivergenciasFiscaisScreen({super.key, this.cabecalhoMobile = false, this.buscar, this.hoje});
+  /// Substituível em teste.
+  final BuscaPaginada? buscarParceiros;
+
+  const DivergenciasFiscaisScreen({super.key, this.cabecalhoMobile = false, this.buscar, this.hoje, this.buscarParceiros});
 
   @override
   State<DivergenciasFiscaisScreen> createState() => _DivergenciasFiscaisScreenState();
@@ -57,6 +61,8 @@ class _DivergenciasFiscaisScreenState extends State<DivergenciasFiscaisScreen> {
   late DateTime _mes = DateTime(_agora.year, _agora.month - 1);
   String _tipo = 'SAIDA';
   String _filtroRegime = _todos;
+  int? _parceiroId = TenantContext.parceiroId;
+  String? _parceiroNome;
   List<_Json>? _itens;
   String? _erro;
   bool _carregando = false;
@@ -139,6 +145,8 @@ class _DivergenciasFiscaisScreenState extends State<DivergenciasFiscaisScreen> {
   }
 
   void _limpar() => setState(() {
+        _parceiroId = TenantContext.parceiroId;
+        _parceiroNome = null;
         _campoPesquisa.clear();
         _filtroRegime = _todos;
       });
@@ -147,6 +155,7 @@ class _DivergenciasFiscaisScreenState extends State<DivergenciasFiscaisScreen> {
     final texto = _campoPesquisa.text.trim().toLowerCase();
     return (_itens ?? const <_Json>[])
         .where((i) =>
+            (_parceiroId == null || i['parceiroId'] == _parceiroId) &&
             (texto.isEmpty || '${i['nome']}'.toLowerCase().contains(texto)) &&
             (_filtroRegime == _todos || _regime(i) == _filtroRegime))
         .toList();
@@ -191,6 +200,16 @@ class _DivergenciasFiscaisScreenState extends State<DivergenciasFiscaisScreen> {
                       'Conferência apenas de formato e aritmética das NF-e autorizadas. Não valida a classificação tributária (se NCM, CFOP ou alíquota são os corretos). Nota sem divergência não garante regularidade fiscal.'),
                   _periodoETipo(largura),
                   const SizedBox(height: 12),
+                  FiltroEmpresaParceiro(
+                    largura: largura < 700 ? largura - 24 : 320,
+                    parceiroNome: _parceiroNome,
+                    buscar: widget.buscarParceiros,
+                    aoEscolherParceiro: (id, nome) => setState(() {
+                      _parceiroId = id;
+                      _parceiroNome = nome;
+                    }),
+                  ),
+                  const SizedBox(height: 12),
                   if (_erro != null) ...[
                     Semantics(
                       liveRegion: true,
@@ -222,7 +241,7 @@ class _DivergenciasFiscaisScreenState extends State<DivergenciasFiscaisScreen> {
                         child: Text('Mostrando ${visiveis.length} de ${_itens!.length} · mais divergências primeiro',
                             style: const TextStyle(color: GridColors.textMuted)),
                       ),
-                      if (_campoPesquisa.text.isNotEmpty || _filtroRegime != _todos)
+                      if (_campoPesquisa.text.isNotEmpty || _filtroRegime != _todos || _parceiroNome != null)
                         TextButton.icon(
                           style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
                           onPressed: _limpar,
@@ -231,7 +250,10 @@ class _DivergenciasFiscaisScreenState extends State<DivergenciasFiscaisScreen> {
                         ),
                     ]),
                     const SizedBox(height: 8),
-                    if (visiveis.isEmpty) _texto('Nenhum cliente corresponde aos filtros.'),
+                    if (visiveis.isEmpty)
+                      _texto(_parceiroId != null
+                          ? '${_parceiroNome ?? "Este parceiro"} não tem divergência: nenhuma NF-e autorizada no período.'
+                          : 'Nenhum cliente corresponde aos filtros.'),
                   ],
                 ]),
               ),
