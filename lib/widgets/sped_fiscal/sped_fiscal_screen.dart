@@ -482,8 +482,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
                 : (v) {
                     setState(() {
                       _industria = v ?? false;
-                      // Compras de indústria (crédito de IPI) não são cobertas.
-                      if (_industria) _incluirCompras = _confirmaCredito = false;
+                      // O que se confirma sobre as compras muda (insumo ou comercialização).
+                      _confirmaCredito = false;
                     });
                     _mudou();
                   },
@@ -502,7 +502,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
             controlAffinity: ListTileControlAffinity.leading,
             title: const Text('Incluir as compras (NF-e recebidas no cofre DF-e) e o crédito de ICMS'),
             value: _incluirCompras,
-            onChanged: _gerando || _industria
+            onChanged: _gerando
                 ? null
                 : (v) {
                     setState(() {
@@ -516,8 +516,11 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('Confirmo: são compras para comercialização (o ICMS destacado vira crédito), '
-                  'menos as listadas abaixo'),
+              title: Text(_industria
+                  ? 'Confirmo: são insumos para industrialização (ICMS e IPI destacados viram crédito), '
+                      'menos as listadas abaixo'
+                  : 'Confirmo: são compras para comercialização (o ICMS destacado vira crédito), '
+                      'menos as listadas abaixo'),
               value: _confirmaCredito,
               onChanged: _gerando
                   ? null

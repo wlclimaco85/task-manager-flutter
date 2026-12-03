@@ -111,7 +111,7 @@ void main() {
     expect(find.text('Os dados mudaram. Gere a prévia novamente.'), findsOneWidget);
   });
 
-  testWidgets('indústria pede a classificação do IPI e a envia, sem as compras', (tester) async {
+  testWidgets('indústria pede a classificação do IPI e a envia, com as compras de insumos', (tester) async {
     Map<String, dynamic>? enviado;
     await abrir(tester, (metodo, url, corpo) async {
       if (metodo == 'GET') return _json(clientes);
@@ -131,6 +131,16 @@ void main() {
     expect(enviado!['classificacaoIndustrial'], '00');
     expect(enviado!['saldoCredorIpiAnterior'], 0);
     expect(enviado!['incluirCompras'], false);
+
+    await tester.ensureVisible(find.textContaining('Incluir as compras'));
+    await tester.tap(find.textContaining('Incluir as compras'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.textContaining('insumos para industrialização'));
+    await tester.tap(find.textContaining('insumos para industrialização'));
+    await tester.pumpAndSettle();
+    await gerar(tester);
+    expect(enviado!['incluirCompras'], true);
+    expect(enviado!['confirmaCreditoCompras'], true);
   });
 
   testWidgets('lê as inscrições do cadastro e salva a lista editada', (tester) async {
