@@ -93,6 +93,19 @@ void main() {
     });
   }
 
+  testWidgets('cliente sem nota no mês aparece sem sugerir conferência', (t) async {
+    await abrir(t, (_) async => _json({
+          'itens': [
+            {..._item(3, 'Gama', 0), 'notasConferidas': 0},
+            _item(4, 'Delta', 0),
+          ]
+        }), 360);
+    expect(find.text('Nenhuma NF-e autorizada no mês'), findsOneWidget);
+    expect(find.text('Sem divergências nas verificações'), findsOneWidget);
+    expect(t.getTopLeft(find.text('Delta')).dy, lessThan(t.getTopLeft(find.text('Gama')).dy));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('mês sem notas não mostra ranking nem sucesso', (t) async {
     await abrir(t, (_) async => _json({'itens': []}), 360);
     expect(find.text('Nenhuma NF-e autorizada de saída em 10/2026.'), findsOneWidget);

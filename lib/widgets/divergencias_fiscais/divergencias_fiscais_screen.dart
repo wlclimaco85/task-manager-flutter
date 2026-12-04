@@ -130,6 +130,7 @@ class _DivergenciasFiscaisScreenState extends State<DivergenciasFiscaisScreen> {
     itens.sort((a, b) {
       var d = _n(b, 'notasComDivergencia') - _n(a, 'notasComDivergencia');
       if (d == 0) d = _n(b, 'itensComDivergencia') - _n(a, 'itensComDivergencia');
+      if (d == 0) d = (_n(b, 'notasConferidas') > 0 ? 1 : 0) - (_n(a, 'notasConferidas') > 0 ? 1 : 0);
       return d != 0 ? d : '${a['nome']}'.toLowerCase().compareTo('${b['nome']}'.toLowerCase());
     });
     for (var i = 0; i < itens.length; i++) {
@@ -408,12 +409,16 @@ class _DivergenciasFiscaisScreenState extends State<DivergenciasFiscaisScreen> {
       Text('Regime: ${_regime(item)}'),
       if (item['propria'] == true) const Text('Própria empresa', style: TextStyle(color: GridColors.textMuted)),
     ]);
+    final semNotas = _n(item, 'notasConferidas') == 0;
     final estado = Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(com ? Icons.warning : Icons.check, size: 18, color: com ? GridColors.warningDark : GridColors.success),
+      Icon(com ? Icons.warning : (semNotas ? Icons.remove_circle_outline : Icons.check),
+          size: 18, color: com ? GridColors.warningDark : (semNotas ? GridColors.textMuted : GridColors.success)),
       const SizedBox(width: 4),
       Flexible(
         child: Text(
-            com ? _plural(notas, 'nota com divergência', 'notas com divergência') : 'Sem divergências nas verificações',
+            com
+                ? _plural(notas, 'nota com divergência', 'notas com divergência')
+                : (semNotas ? 'Nenhuma NF-e autorizada no mês' : 'Sem divergências nas verificações'),
             style: const TextStyle(color: GridColors.textSecondary)),
       ),
     ]);
