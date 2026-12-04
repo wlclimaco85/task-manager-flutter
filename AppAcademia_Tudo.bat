@@ -13,6 +13,7 @@ set "FLUTTER_DIR=%APP_ROOT%\task_manager_flutter"
 set "FLUTTER_CLIENT_DIR=%APP_ROOT%\task_manager_flutter"
 set "FLUTTER_BASE_DIR=%APP_ROOT%\task_manager_flutter_merged_final"
 set "FLUTTER_POR_CLIENTE_DIR=%APP_ROOT%\task_manager_flutter_por_cliente"
+set "FLUTTER_EMITAI_DIR=%APP_ROOT%\task_manager_flutter_emitai"
 set "FLUTTER_V003_DIR=%APP_ROOT%\task_manager_AppAcademiaV003"
 set "FLUTTER_DANIEL_DIR=%APP_ROOT%\task_manager_appDaniel"
 set "FLUTTER_ADMIN_DIR=%APP_ROOT%\task_manager_admin_panel"
@@ -592,6 +593,11 @@ if "%PROJECT_KEY%"=="5" (
     set "PROJECT_DIR=%FLUTTER_POR_CLIENTE_DIR%"
     set "PROJECT_PORT=8085"
 )
+if "%PROJECT_KEY%"=="6" (
+    set "PROJECT_NAME=task_manager_flutter_emitai"
+    set "PROJECT_DIR=%FLUTTER_EMITAI_DIR%"
+    set "PROJECT_PORT=8086"
+)
 if not defined PROJECT_DIR (
     echo [ERRO] Projeto invalido: %PROJECT_KEY%
     exit /b 1
@@ -606,9 +612,10 @@ echo  [2] task_manager_app_daniel
 echo  [3] task_manager_flutter
 echo  [4] task_manager_flutter_merged_final
 echo  [5] task_manager_flutter_por_cliente
+echo  [6] task_manager_flutter_emitai
 echo  [0] Voltar
-choice /c 123450 /n /m "Projeto: "
-if "%ERRORLEVEL%"=="6" exit /b 1
+choice /c 1234560 /n /m "Projeto: "
+if "%ERRORLEVEL%"=="7" exit /b 1
 call :SET_FLUTTER_PROJECT %ERRORLEVEL%
 exit /b %ERRORLEVEL%
 
