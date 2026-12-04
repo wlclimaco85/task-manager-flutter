@@ -17,7 +17,7 @@ class WebLoginGridScreen extends StatelessWidget {
 
   static Future<List<Map<String, dynamic>>> loadRoles() async {
     final response = await NetworkCaller()
-        .getRequest('${ApiLinks.baseUrl}/api/role/disponiveis');
+        .getRequest(ApiLinks.rolesDisponiveis);
     if (response.isSuccess && response.body != null) {
       final dynamic body = response.body;
       List lista = [];

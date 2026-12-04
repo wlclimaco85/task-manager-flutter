@@ -39,7 +39,7 @@ class MobileLoginDetailScreen extends StatelessWidget {
         params.add('empresaId=$empresaId');
       }
       if (params.isNotEmpty) {
-        endpoint += '?' + params.join('&');
+        endpoint += '&' + params.join('&'); // o endereco ja traz codApp
       }
 
       final response = await NetworkCaller().getRequest(endpoint);

@@ -149,7 +149,7 @@ class RoleCaller {
       List<String> params = [];
       if (empresaId != null) params.add('empresaId=$empresaId');
       if (parceiroId != null) params.add('parceiroId=$parceiroId');
-      if (params.isNotEmpty) url += '?' + params.join('&');
+      if (params.isNotEmpty) url += '&' + params.join('&');
 
       final NetworkResponse response = await NetworkCaller().getRequest(url);
 

@@ -167,7 +167,7 @@ class _CadastroEmpresaWizardState extends State<CadastroEmpresaWizard> {
 
   Future<void> _loadDropdowns() async {
     final aps = await _fetchList('${ApiLinks.baseUrl}/api/aplicativo');
-    final rls = await _fetchList('${ApiLinks.baseUrl}/api/role?size=200');
+    final rls = await _fetchList(ApiLinks.getAllRoles);
     setState(() { _aplicativos = aps; _roles = rls; });
   }
 

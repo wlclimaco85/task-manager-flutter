@@ -467,10 +467,10 @@ class DropdownHelpers {
   /// Se [empresaId] for nulo ou vazio, retorna todas as roles disponíveis.
   static Future<List<Map<String, dynamic>>> rolesPorEmpresa(String? empresaId) {
     if (empresaId == null || empresaId.isEmpty) {
-      return load('${ApiLinks.baseUrl}/api/role/disponiveis',
+      return load(ApiLinks.rolesDisponiveis,
           displayField: 'description');
     }
-    return load('${ApiLinks.baseUrl}/api/role/disponiveis?empresaId=$empresaId',
+    return load('${ApiLinks.rolesDisponiveis}&empresaId=$empresaId',
         displayField: 'description');
   }
 

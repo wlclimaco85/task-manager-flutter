@@ -794,7 +794,7 @@ class ApiLinks {
       '$_baseUrlNew/api/role?tamanho=1000&codApp=1&ordenarPor=description'; // o backend le 'tamanho' (default 25); 'size' era ignorado e roles novas nao apareciam
 
   /// GET /api/role/disponiveis — roles filtradas por módulos contratados
-  static String get rolesDisponiveis => '$_baseUrlNew/api/role/disponiveis';
+  static String get rolesDisponiveis => '$_baseUrlNew/api/role/disponiveis?codApp=1';
 
   static String associateRoleToLogin(int loginId, int roleId) {
     return '$_baseUrlNew/api/login/$loginId/roles/$roleId';
