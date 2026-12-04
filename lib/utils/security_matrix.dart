@@ -329,7 +329,8 @@ class SecurityMatrix {
     if (rawPerms != null && rawPerms.isNotEmpty) {
       for (final p in rawPerms) {
         final actions = <AppAction>{};
-        if (p.podeVer)      actions.add(AppAction.view);
+        // Quem ve a tela faz tudo nela (decisao de 2026-12-03), como no backend.
+        if (p.podeVer)      actions.addAll(AppAction.values);
         if (p.podeInserir)  actions.add(AppAction.insert);
         if (p.podeEditar)   actions.add(AppAction.update);
         if (p.podeDeletar)  actions.add(AppAction.delete);
