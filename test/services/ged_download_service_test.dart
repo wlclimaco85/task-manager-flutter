@@ -16,6 +16,7 @@ void main() {
         return http.Response('pdf-real', 200,
             headers: {'content-type': 'application/pdf'});
       },
+      web: false,
       temporaryDirectory: () async => directory,
       share: (path, fileName) async => compartilhado = '$path|$fileName',
     );
@@ -35,5 +36,21 @@ void main() {
 
     expect(() => service.download(2983, 'documento.pdf'),
         throwsA(isA<GedDownloadException>()));
+  });
+
+  test('na web baixa pelo navegador, sem path_provider', () async {
+    String? baixado;
+
+    final service = GedDownloadService(
+      request: (_, __) async => http.Response('pdf-real', 200),
+      web: true,
+      temporaryDirectory: () => throw StateError('path_provider nao existe na web'),
+      browserDownload: (bytes, fileName, mimeType) async => baixado =
+          '${String.fromCharCodes(bytes)}|$fileName|$mimeType',
+    );
+
+    expect(await service.download(221, '112026 HOLERITE.pdf'),
+        '112026 HOLERITE.pdf');
+    expect(baixado, 'pdf-real|112026 HOLERITE.pdf|application/pdf');
   });
 }
