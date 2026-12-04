@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -9,6 +11,8 @@ import '../../utils/api_links.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/grid_colors.dart';
 import '../../utils/tenant_context.dart';
+import '../documento_fiscal_grid.dart';
+import '../filtro_empresa_parceiro.dart';
 import '../user_banners.dart';
 
 typedef _Json = Map<String, dynamic>;
@@ -50,7 +54,11 @@ class ControleObrigacoesScreen extends StatefulWidget {
   final Future<http.Response> Function(String url)? buscar;
   final Future<http.Response> Function(String url, String corpo)? enviar;
 
-  const ControleObrigacoesScreen({super.key, this.cabecalhoMobile = false, this.buscar, this.enviar});
+  /// Substituível em teste.
+  final BuscaPaginada? buscarParceiros;
+
+  const ControleObrigacoesScreen(
+      {super.key, this.cabecalhoMobile = false, this.buscar, this.enviar, this.buscarParceiros});
 
   @override
   State<ControleObrigacoesScreen> createState() => _ControleObrigacoesScreenState();
@@ -66,11 +74,13 @@ class _ControleObrigacoesScreenState extends State<ControleObrigacoesScreen> {
   bool _carregando = true;
   int _pedido = 0;
 
-  int? _empresaId;
+  int? _empresaId = TenantContext.parceiroId;
+  String? _parceiroNome;
   int? _regimeId;
   String? _obrigacao;
   _Situacao? _filtroSituacao;
-  final Set<String> _selecionadas = {};
+  /// Muda a cada registro gravado, para a grid esquecer a seleção.
+  int _versao = 0;
 
   @override
   void initState() {
@@ -110,7 +120,6 @@ class _ControleObrigacoesScreenState extends State<ControleObrigacoesScreen> {
         });
       setState(() {
         // Filtro que não existe no mês carregado ficaria ativo sem aparecer na tela.
-        if (!linhas.any((l) => l['parceiroId'] == _empresaId)) _empresaId = null;
         if (!linhas.any((l) => l['regimeId'] == _regimeId)) _regimeId = null;
         if (!linhas.any((l) => l['obrigacao'] == _obrigacao)) _obrigacao = null;
         _linhas = linhas;
@@ -131,17 +140,13 @@ class _ControleObrigacoesScreenState extends State<ControleObrigacoesScreen> {
   void _trocarMes(int passo) {
     setState(() {
       _mes = DateTime(_mes.year, _mes.month + passo);
-      _selecionadas.clear();
       _linhas = null; // lista de outro mês não pode ficar na tela
       _erro = null;
     });
     _carregar();
   }
 
-  void _filtrar(VoidCallback mudanca) => setState(() {
-        mudanca();
-        _selecionadas.clear();
-      });
+  void _filtrar(VoidCallback mudanca) => setState(mudanca);
 
   /// Recorte dos filtros, sem a situação: é a base dos contadores.
   List<_Json> get _recorte => (_linhas ?? const [])
@@ -208,7 +213,7 @@ class _ControleObrigacoesScreenState extends State<ControleObrigacoesScreen> {
       'DISPENSAR' => 'Obrigação dispensada.',
       _ => 'Obrigação reaberta.',
     })));
-    setState(_selecionadas.clear);
+    setState(() => _versao++);
     await _carregar();
   }
 
@@ -241,51 +246,6 @@ class _ControleObrigacoesScreenState extends State<ControleObrigacoesScreen> {
     );
   }
 
-  Future<void> _escolherEmpresa(List<MapEntry<int, String>> empresas) async {
-    final id = await showDialog<int>(
-      context: context,
-      builder: (context) {
-        var termo = '';
-        return StatefulBuilder(builder: (context, atualizar) {
-          final achadas =
-              empresas.where((e) => e.value.toLowerCase().contains(termo.toLowerCase())).toList();
-          return AlertDialog(
-            title: const Text('Escolher empresa'),
-            content: SizedBox(
-              width: 420,
-              height: 420,
-              child: Column(children: [
-                TextField(
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                      labelText: 'Pesquisar empresa', prefixIcon: Icon(Icons.search)),
-                  onChanged: (v) => atualizar(() => termo = v),
-                ),
-                ListTile(title: const Text('Todas as empresas'), onTap: () => Navigator.pop(context, -1)),
-                Expanded(
-                  child: achadas.isEmpty
-                      ? const Center(child: Text('Nenhuma empresa encontrada.'))
-                      : ListView.builder(
-                          itemCount: achadas.length,
-                          itemBuilder: (_, i) => ListTile(
-                            title: Text(achadas[i].value),
-                            onTap: () => Navigator.pop(context, achadas[i].key),
-                          ),
-                        ),
-                ),
-              ]),
-            ),
-          );
-        });
-      },
-    );
-    if (id == null || !mounted) return;
-    _filtrar(() {
-      _empresaId = id == -1 ? null : id;
-      if (_empresaId != null) _regimeId = null;
-    });
-  }
-
   // ── Tela ─────────────────────────────────────────────────────────────────
 
   @override
@@ -308,18 +268,16 @@ class _ControleObrigacoesScreenState extends State<ControleObrigacoesScreen> {
               foregroundColor: GridColors.textPrimary,
               actions: [atualizar],
             ),
-      body: LayoutBuilder(builder: (context, limites) => _corpo(limites.maxWidth)),
-      bottomNavigationBar: _selecionadas.isEmpty ? null : _barraSelecao(),
+      body: LayoutBuilder(builder: (context, limites) => _corpo(limites.maxWidth, limites.maxHeight)),
     );
   }
 
-  Widget _corpo(double largura) {
+  Widget _corpo(double largura, double altura) {
     final margem = largura < 700 ? 12.0 : 20.0;
     final recorte = _recorte;
     final visiveis = _filtroSituacao == null
         ? recorte
         : recorte.where((l) => _situacao(l) == _filtroSituacao).toList();
-    final abertas = visiveis.where((l) => _situacao(l).aberta).toList();
 
     final topo = <Widget>[
       _faixa(Icons.info, GridColors.info, GridColors.card,
@@ -344,50 +302,23 @@ class _ControleObrigacoesScreenState extends State<ControleObrigacoesScreen> {
           _texto('Nenhuma obrigação vence neste mês. Confira o regime das empresas-clientes.')
         else if (visiveis.isEmpty)
           _texto('Nenhuma obrigação corresponde aos filtros.')
-        else if (abertas.isNotEmpty)
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: Text('Selecionar pendentes e atrasadas (${abertas.length})'),
-            value: abertas.every((l) => _selecionadas.contains(_chave(l))),
-            onChanged: (v) => setState(() {
-              _selecionadas.clear();
-              if (v == true) _selecionadas.addAll(abertas.map(_chave));
-            }),
-          ),
+        else
+          _grade(visiveis, altura),
       ],
     ];
 
     return Column(children: [
       if (_carregando && _linhas != null) const LinearProgressIndicator(minHeight: 3),
-      Expanded(
-        // A carteira pode ter centenas de linhas: a lista é construída sob demanda.
-        child: CustomScrollView(slivers: [
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(margem, margem, margem, 0),
-            sliver: SliverList.list(children: topo),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(margem, 4, margem, margem),
-            sliver: SliverList.builder(
-              itemCount: _erro != null || _linhas == null ? 0 : visiveis.length,
-              itemBuilder: (_, i) => _item(visiveis[i], largura),
-            ),
-          ),
-        ]),
-      ),
+      Expanded(child: ListView(padding: EdgeInsets.all(margem), children: topo)),
     ]);
   }
 
   Widget _filtros(double largura, double margem) {
     final linhas = _linhas ?? const <_Json>[];
-    final empresas = {for (final l in linhas) l['parceiroId'] as int: '${l['empresa']}'}.entries.toList()
-      ..sort((a, b) => a.value.compareTo(b.value));
     final regimes = {for (final l in linhas) l['regimeId'] as int: '${l['regime']}'};
     final obrigacoes = linhas.map((l) => '${l['obrigacao']}').toSet().toList()..sort();
     final campo = largura < 700 ? largura - 2 * margem - 28 : 260.0;
-    final escolhida = empresas.where((e) => e.key == _empresaId).firstOrNull;
-    final temFiltro = _empresaId != null || _regimeId != null || _obrigacao != null || _filtroSituacao != null;
+    final temFiltro = (_empresaId != null && TenantContext.parceiroId == null) || _regimeId != null || _obrigacao != null || _filtroSituacao != null;
 
     Widget lista<T>(String rotulo, String todos, T? valor, Map<T, String> opcoes, ValueChanged<T?>? mudar) =>
         SizedBox(
@@ -425,14 +356,15 @@ class _ControleObrigacoesScreenState extends State<ControleObrigacoesScreen> {
           ]),
           const SizedBox(height: 8),
           Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            SizedBox(
-              width: campo,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                onPressed: () => _escolherEmpresa(empresas),
-                icon: const Icon(Icons.business),
-                label: Text(escolhida?.value ?? 'Empresa: Todas', overflow: TextOverflow.ellipsis),
-              ),
+            FiltroEmpresaParceiro(
+              largura: campo,
+              parceiroNome: _parceiroNome,
+              buscar: widget.buscarParceiros,
+              aoEscolherParceiro: (id, nome) => _filtrar(() {
+                _empresaId = id;
+                _parceiroNome = nome;
+                if (id != null) _regimeId = null;
+              }),
             ),
             lista<int>('Regime', 'Todos', _regimeId, regimes,
                 _empresaId != null ? null : (v) => _filtrar(() => _regimeId = v)),
@@ -444,7 +376,8 @@ class _ControleObrigacoesScreenState extends State<ControleObrigacoesScreen> {
               TextButton.icon(
                 style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
                 onPressed: () => _filtrar(() {
-                  _empresaId = null;
+                  _empresaId = TenantContext.parceiroId;
+                  _parceiroNome = null;
                   _regimeId = null;
                   _obrigacao = null;
                   _filtroSituacao = null;
@@ -496,113 +429,47 @@ class _ControleObrigacoesScreenState extends State<ControleObrigacoesScreen> {
     ]);
   }
 
-  Widget _item(_Json l, double largura) {
-    final s = _situacao(l);
-    final estreito = largura < 700;
-    final selo = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      color: s.fundo,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(s.icone, size: 16, color: s.cor),
-        const SizedBox(width: 4),
-        Text(s.rotulo),
-      ]),
+  /// Grid padrão do sistema. Cada ação vale para as linhas selecionadas que a aceitam.
+  Widget _grade(List<_Json> linhas, double altura) {
+    DocAcao acao(IconData icone, String rotulo, bool Function(_Json) aceita, void Function(List<_Json>) executar,
+            {bool soUm = false}) =>
+        DocAcao(
+          icone: icone,
+          rotulo: rotulo,
+          soUm: soUm,
+          habilitada: (alvo) => alvo.any(aceita),
+          // Sem esperar: o diálogo tem o próprio progresso e tratamento de erro.
+          executar: (alvo) async => executar(alvo.where(aceita).map((m) => m['linha'] as _Json).toList()),
+        );
+    bool aberta(_Json m) => _situacao(m['linha'] as _Json).aberta;
+    // Muitas linhas ganham altura fixa e são construídas sob demanda.
+    final encolher = linhas.length <= 30;
+    final grade = DocumentoFiscalGrid(
+      key: ValueKey('$_mes-$_empresaId-$_regimeId-$_obrigacao-$_filtroSituacao-$_versao'),
+      encolher: encolher,
+      textoVazio: 'Nenhuma obrigação.',
+      itens: [
+        for (final l in linhas) {...l, 'id': _chave(l), 'status': _situacao(l).rotulo, 'linha': l}
+      ],
+      colunas: [
+        DocColuna('Empresa', (m) => '${m['empresa']}', largura: 240),
+        DocColuna('Obrigação', (m) => '${m['obrigacao']}', largura: 280),
+        DocColuna('Vencimento', (m) => _data(m['vencimento']), largura: 100),
+        DocColuna('Regime', (m) => '${m['regime'] ?? '-'}', largura: 150),
+        DocColuna('Entrega', (m) => m['dataEntrega'] == null ? '-' : _data(m['dataEntrega']), largura: 100),
+        DocColuna('Protocolo', (m) => '${m['protocolo'] ?? '-'}', largura: 120),
+      ],
+      corStatus: (s) => _Situacao.values.firstWhere((x) => x.rotulo == s, orElse: () => _Situacao.pendente).cor,
+      acoes: [
+        acao(Icons.check_circle, 'Marcar como entregue', aberta, (l) => unawaited(_abrirRegistro('ENTREGAR', l))),
+        acao(Icons.info, 'Detalhes', (_) => true, (l) => _detalhes(l.first), soUm: true),
+        acao(Icons.do_not_disturb_on, 'Dispensar', aberta, (l) => unawaited(_abrirRegistro('DISPENSAR', l)),
+            soUm: true),
+        acao(Icons.undo, 'Reabrir', (m) => !aberta(m), (l) => unawaited(_abrirRegistro('REABRIR', l)), soUm: true),
+      ],
     );
-    final dados = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('${l['empresa']}',
-          maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
-      Text('${l['obrigacao']}', maxLines: 2, overflow: TextOverflow.ellipsis),
-      const SizedBox(height: 4),
-      Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        selo,
-        Text('Vence ${_data(l['vencimento'])}'),
-        if (l['dataEntrega'] != null) Text('Entregue em ${_data(l['dataEntrega'])}'),
-      ]),
-    ]);
-    final acoes = Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      if (s.aberta)
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-          onPressed: () => _abrirRegistro('ENTREGAR', [l]),
-          child: Text(estreito ? 'Entregar' : 'Marcar como entregue'),
-        ),
-      TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: () => _detalhes(l),
-          child: const Text('Detalhes')),
-      PopupMenuButton<String>(
-        tooltip: 'Mais ações',
-        onSelected: (acao) => _abrirRegistro(acao, [l]),
-        itemBuilder: (_) => [
-          s.aberta
-              ? const PopupMenuItem(value: 'DISPENSAR', child: Text('Dispensar'))
-              : const PopupMenuItem(value: 'REABRIR', child: Text('Reabrir')),
-        ],
-      ),
-    ]);
-    final marcar = SizedBox(
-      width: 48,
-      child: s.aberta
-          ? Checkbox(
-              semanticLabel: 'Selecionar ${l['obrigacao']} de ${l['empresa']}',
-              value: _selecionadas.contains(_chave(l)),
-              onChanged: (v) => setState(() =>
-                  v == true ? _selecionadas.add(_chave(l)) : _selecionadas.remove(_chave(l))),
-            )
-          : null,
-    );
-
-    return Card(
-      key: ValueKey(_chave(l)),
-      color: GridColors.card,
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 10, 8, 10),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          marcar,
-          Expanded(
-            child: largura >= 1100
-                ? Row(children: [Expanded(child: dados), acoes])
-                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    dados,
-                    const SizedBox(height: 6),
-                    acoes,
-                  ]),
-          ),
-        ]),
-      ),
-    );
+    return encolher ? grade : SizedBox(height: max(420, altura * .85), child: grade);
   }
-
-  Widget _barraSelecao() => Material(
-        color: GridColors.card,
-        elevation: 8,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Text('${_selecionadas.length} selecionadas'),
-                TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-                    onPressed: () => setState(_selecionadas.clear),
-                    child: const Text('Limpar')),
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                  onPressed: () => _abrirRegistro('ENTREGAR',
-                      (_linhas ?? const <_Json>[]).where((l) => _selecionadas.contains(_chave(l))).toList()),
-                  child: const Text('Marcar como entregues'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
 
   Widget _texto(String t) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 16),

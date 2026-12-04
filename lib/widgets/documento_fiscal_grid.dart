@@ -47,7 +47,11 @@ class DocumentoFiscalGrid extends StatefulWidget {
   final Color Function(String? status) corStatus;
   final String textoVazio;
 
+  /// true quando a grid fica dentro de uma pagina que ja rola: cresce com as linhas.
+  final bool encolher;
+
   const DocumentoFiscalGrid({
+    this.encolher = false,
     super.key,
     required this.itens,
     required this.colunas,
@@ -113,7 +117,7 @@ class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
             child: Row(children: [
               Icon(a.icone, size: 18, color: a.destrutiva ? Colors.red.shade700 : null),
               const SizedBox(width: 10),
-              Text(a.rotulo),
+              Flexible(child: Text(a.rotulo)),
             ]),
           ),
       ],
@@ -152,7 +156,7 @@ class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
             child: Row(children: [
               Icon(a.icone, size: 18, color: a.destrutiva ? Colors.red.shade700 : null),
               const SizedBox(width: 10),
-              Text(a.rotulo),
+              Flexible(child: Text(a.rotulo)),
             ]),
           ),
       ],
@@ -201,12 +205,19 @@ class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
           _menuAcoes(),
         ]),
         const Divider(height: 8),
-        Expanded(child: estreito ? _cartoes() : _tabela()),
+        if (widget.encolher)
+          estreito ? _cartoes() : _tabela()
+        else
+          Expanded(child: estreito ? _cartoes() : _tabela()),
       ],
     );
   }
 
+  ScrollPhysics? get _fisica => widget.encolher ? const NeverScrollableScrollPhysics() : null;
+
   Widget _cartoes() => ListView.separated(
+        shrinkWrap: widget.encolher,
+        physics: _fisica,
         itemCount: widget.itens.length,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (_, i) {
@@ -254,11 +265,14 @@ class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
         scrollDirection: Axis.horizontal,
         child: SizedBox(
           width: largura,
-          child: Column(children: [
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
             _cabecalho(),
             const Divider(height: 1),
-            Expanded(
+            Flexible(
+              fit: widget.encolher ? FlexFit.loose : FlexFit.tight,
               child: ListView.separated(
+                shrinkWrap: widget.encolher,
+                physics: _fisica,
                 itemCount: widget.itens.length,
                 separatorBuilder: (_, __) => const Divider(height: 1),
                 itemBuilder: (_, i) => _linha(widget.itens[i]),

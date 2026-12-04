@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:task_manager_flutter/utils/menu_config.dart';
+import 'package:task_manager_flutter/widgets/generic_grid_windows_screen.dart' show PaginaDropdown;
 import 'package:task_manager_flutter/widgets/diagnostico_esocial/diagnostico_esocial_screen.dart';
 import 'package:task_manager_flutter/widgets/gestao_xml/gestao_xml_screen.dart';
 
@@ -83,7 +84,8 @@ void main() {
       await abrir(t, tamanho, GestaoXmlScreen(buscar: (_) async => _ok(_xml)));
 
       expect(find.textContaining('A lista mostra apenas NF-e'), findsOneWidget);
-      expect(find.textContaining('NF-e 123'), findsOneWidget);
+      expect(find.textContaining('123'), findsWidgets);
+      expect(find.text('Selecionar todos'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }
@@ -103,9 +105,11 @@ void main() {
           salvar: (b) async => salvo = b,
         ));
 
-    await t.tap(find.text('Selecionar página'));
+    await t.tap(find.byType(Checkbox).first);
     await t.pumpAndSettle();
-    await t.tap(find.text('Baixar ZIP'));
+    await t.tap(find.text('Ações (2)'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Baixar XML (ZIP)'));
     await t.pumpAndSettle();
 
     expect(jsonDecode(corpo!)['ids'], [1]);
@@ -120,13 +124,60 @@ void main() {
         GestaoXmlScreen(
             buscar: (_) async => _ok(_xml), enviar: (_, __) async => http.Response('', 500)));
 
-    await t.tap(find.text('Selecionar página'));
+    await t.tap(find.byType(Checkbox).first);
     await t.pumpAndSettle();
-    await t.tap(find.text('Baixar ZIP'));
+    await t.tap(find.text('Ações (2)'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Baixar XML (ZIP)'));
     await t.pumpAndSettle();
 
     expect(find.textContaining('Sua seleção foi mantida'), findsOneWidget);
-    expect(find.text('1 selecionada(s)'), findsOneWidget);
+    expect(find.text('2 de 2 selecionado(s)'), findsOneWidget);
+  });
+
+  testWidgets('dar entrada envia a confirmação pela chave e o parceiro vem do popup', (t) async {
+    final urls = <String>[];
+    final corpos = <String, dynamic>{};
+    final entrada = jsonDecode(jsonEncode(_xml)) as Map<String, dynamic>;
+    entrada['itens'] = [
+      {'id': 5, 'chave': '4' * 44, 'numero': '9', 'serie': '1', 'status': 'AUTORIZADA', 'tipo': 'ENTRADA', 'xmlAutorizado': true}
+    ];
+    await abrir(
+        t,
+        const Size(1900, 2400),
+        GestaoXmlScreen(
+          buscar: (url) async {
+            urls.add(url);
+            return _ok(entrada);
+          },
+          buscarParceiros: ({busca, required pagina}) async => PaginaDropdown([
+            {'id': 3, 'nome': 'Padaria Bom Dia'}
+          ], 1),
+          enviar: (url, corpo) async {
+            corpos[url] = jsonDecode(corpo);
+            return http.Response('{"status":"REGISTRADO"}', 200);
+          },
+        ));
+
+    await t.tap(find.text('Todos os parceiros'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Padaria Bom Dia'));
+    await t.pumpAndSettle();
+    expect(urls.last, contains('clienteId=3'));
+
+    await t.tap(find.byTooltip('Ações do documento'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Dar entrada'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Conferi as notas e quero enviar'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Enviar à SEFAZ'));
+    await t.pumpAndSettle();
+
+    expect(corpos.keys.single, contains('/api/fiscal/manifestacao'));
+    expect(corpos.values.single, {'nfeChave': '4' * 44, 'tipoEvento': 'CONFIRMACAO'});
+    expect(find.text('1 resposta(s) registrada(s) na SEFAZ.'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('sem permissão não mostra dados', (t) async {

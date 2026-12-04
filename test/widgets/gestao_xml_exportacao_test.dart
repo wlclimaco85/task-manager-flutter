@@ -64,7 +64,9 @@ void main() {
           ),
           largura);
 
-      await t.tap(find.text('Selecionar página'));
+      await t.tap(find.byType(Checkbox).first);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Ações (1)'));
       await t.pumpAndSettle();
       await t.tap(find.text('Enviar por e-mail'));
       await t.pumpAndSettle();

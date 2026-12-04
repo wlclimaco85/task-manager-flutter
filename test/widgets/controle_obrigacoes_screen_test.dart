@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:task_manager_flutter/utils/menu_config.dart';
 import 'package:task_manager_flutter/widgets/controle_obrigacoes/controle_obrigacoes_screen.dart';
+import 'package:task_manager_flutter/widgets/generic_grid_windows_screen.dart' show PaginaDropdown;
 import 'package:task_manager_flutter/widgets/user_banners.dart';
 
 http.Response _json(Object corpo, [int status = 200]) =>
@@ -61,9 +62,11 @@ void main() {
       expect(find.textContaining('não transmite nada ao governo'), findsOneWidget);
       expect(find.text('1 de 3 entregues'), findsOneWidget);
 
-      await t.tap(find.text('Selecionar pendentes e atrasadas (2)'));
+      await t.tap(find.byType(Checkbox).first); // todas; a entregue fica fora da ação
       await t.pumpAndSettle();
-      await t.tap(find.text('Marcar como entregues'));
+      await t.tap(find.text('Ações (3)'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Marcar como entregue'));
       await t.pumpAndSettle();
       expect(find.text('Protocolo (opcional)'), findsNothing); // lote não tem protocolo
       await t.tap(find.text('Registrar 2 entregas'));
@@ -89,7 +92,7 @@ void main() {
           },
         ));
 
-    await t.tap(find.byTooltip('Mais ações').first);
+    await t.tap(find.byTooltip('Ações do documento').first);
     await t.pumpAndSettle();
     await t.tap(find.text('Dispensar'));
     await t.pumpAndSettle();
@@ -105,7 +108,7 @@ void main() {
     expect(find.text('Dispensar obrigação'), findsOneWidget);
   });
 
-  testWidgets('contador filtra por situação e linha entregue não é selecionável', (t) async {
+  testWidgets('contador filtra por situação e linha entregue só aceita reabrir', (t) async {
     await abrir(t, const SizedBox());
     await abrir(t, ControleObrigacoesScreen(buscar: lista));
 
@@ -113,7 +116,27 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Gama'), findsOneWidget);
     expect(find.text('Beta'), findsNothing);
-    expect(find.byType(Checkbox), findsNothing);
+    await t.tap(find.byTooltip('Ações do documento'));
+    await t.pumpAndSettle();
+    expect(find.text('Reabrir'), findsOneWidget);
+    expect(find.text('Marcar como entregue'), findsNothing);
+  });
+
+  testWidgets('parceiro vem do popup e filtra a grid', (t) async {
+    await abrir(
+        t,
+        ControleObrigacoesScreen(
+            buscar: lista,
+            buscarParceiros: ({busca, required pagina}) async => const PaginaDropdown([
+                  {'id': 2, 'nome': 'Beta'}
+                ], 1)));
+
+    await t.tap(find.text('Todos os parceiros'));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Beta')));
+    await t.pumpAndSettle();
+    expect(find.text('Gama'), findsNothing);
+    expect(find.text('Selecionar todos'), findsOneWidget);
   });
 
   testWidgets('403 mostra falta de acesso sem tentar de novo', (t) async {

@@ -1,4 +1,5 @@
 import '../user_banners.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -18,10 +19,19 @@ import '../../utils/app_logger.dart';
 import '../../utils/file_saver_compat.dart';
 import '../../utils/grid_colors.dart';
 import '../../utils/tenant_context.dart';
+import '../documento_fiscal_grid.dart';
+import '../filtro_empresa_parceiro.dart';
 
 typedef _Json = Map<String, dynamic>;
 
-const _limiteZip = 500;
+/// Limite de notas por envio de manifestação.
+const _limiteManifestacao = 20;
+
+const _respostas = {
+  'CONFIRMACAO': 'Entrada confirmada',
+  'DESCONHECIMENTO': 'Desconhecida',
+  'NAO_REALIZADA': 'Operação não realizada',
+};
 
 const _status = {
   'CRIADA': 'Criada',
@@ -43,7 +53,11 @@ class GestaoXmlScreen extends StatefulWidget {
   final Future<http.Response> Function(String url, String corpo)? enviar;
   final Future<void> Function(Uint8List bytes)? salvar;
 
-  const GestaoXmlScreen({super.key, this.cabecalhoMobile = false, this.buscar, this.enviar, this.salvar});
+  /// Substituível em teste.
+  final BuscaPaginada? buscarParceiros;
+
+  const GestaoXmlScreen(
+      {super.key, this.cabecalhoMobile = false, this.buscar, this.enviar, this.salvar, this.buscarParceiros});
 
   @override
   State<GestaoXmlScreen> createState() => _GestaoXmlScreenState();
@@ -56,14 +70,14 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
   bool _baixando = false;
   int _pedido = 0;
 
-  int? _clienteId;
+  int? _clienteId = TenantContext.parceiroId;
+  String? _parceiroNome;
   String? _filtroStatus;
   String? _tipo;
   DateTimeRange? _periodo;
   bool _somenteSemXml = false;
   int _pagina = 0;
   final _busca = TextEditingController();
-  final Set<int> _selecionadas = {};
 
   @override
   void initState() {
@@ -129,12 +143,10 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
     }
   }
 
-  /// Mudar filtro ou busca limpa a seleção: nada escondido entra no ZIP.
   void _filtrar(VoidCallback mudanca) {
     setState(() {
       mudanca();
       _pagina = 0;
-      _selecionadas.clear();
     });
     _carregar();
   }
@@ -176,8 +188,7 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
     }
   }
 
-  Future<void> _enviarSelecao() async {
-    final ids = _selecionadas.toList();
+  Future<void> _enviarPorEmail(List<int> ids) async {
     final destinatario = await pedirDestinatario(context, 'XML de ${ids.length} NF-e selecionada(s).');
     if (destinatario == null || !mounted) return;
     setState(() => _baixando = true);
@@ -187,6 +198,64 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
     if (!mounted) return;
     setState(() => _baixando = false);
     _mensagem(r.erro ?? 'E-mail enviado para $destinatario.');
+  }
+
+  /// Dar entrada e rejeitar são as respostas do destinatário à Receita, enviadas pela chave.
+  Future<void> _manifestar(List<_Json> notas, {required bool entrada}) async {
+    if (notas.length > _limiteManifestacao) {
+      _mensagem('Selecione até $_limiteManifestacao notas por envio.');
+      return;
+    }
+    final escolha = await showDialog<({String evento, String? justificativa})>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _DialogoManifestacao(notas: notas, entrada: entrada),
+    );
+    if (escolha == null || !mounted) return;
+    setState(() => _baixando = true);
+    final falhas = <String>[];
+    var registradas = 0;
+    for (final n in notas) {
+      try {
+        final r = await _post(
+                _url('/api/fiscal/manifestacao'),
+                jsonEncode({
+                  'nfeChave': n['chave'],
+                  'tipoEvento': escolha.evento,
+                  if (escolha.justificativa != null) 'justificativa': escolha.justificativa,
+                }))
+            .timeout(const Duration(minutes: 2));
+        if (r.statusCode == 401) SessionExpiredHandler.handle();
+        final corpo = r.bodyBytes.isEmpty ? const {} : jsonDecode(utf8.decode(r.bodyBytes)) as Map;
+        if (r.statusCode == 200 && corpo['status'] == 'REGISTRADO') {
+          registradas++;
+          continue;
+        }
+        final motivo = corpo['erro'] ?? corpo['message'] ?? corpo['mensagem'] ??
+            (r.statusCode == 403 ? 'Sem permissão para manifestar.' : 'Envio recusado (${r.statusCode}).');
+        falhas.add('NF-e ${n['numero'] ?? '-'}: $motivo');
+      } catch (e, st) {
+        // Sem resposta o evento pode ter chegado à SEFAZ: o lote para aqui.
+        AppLogger.i.error('Gestão de XML: falha ao manifestar a nota ${n['id']} ($e)', st);
+        falhas.add('NF-e ${n['numero'] ?? '-'}: sem confirmação. Atualize a lista antes de repetir.');
+        break;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _baixando = false);
+    if (falhas.isEmpty) {
+      _mensagem('$registradas resposta(s) registrada(s) na SEFAZ.');
+    } else {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('$registradas registrada(s), ${falhas.length} sem registro'),
+          content: SizedBox(width: 520, child: SingleChildScrollView(child: SelectableText(falhas.join('\n\n')))),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fechar'))],
+        ),
+      );
+    }
+    if (mounted) await _carregar();
   }
 
   void _exportarPorPeriodo() => showDialog<void>(
@@ -249,35 +318,6 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
               icon: const Icon(Icons.refresh)),
         ],
       ),
-      // Barra fixa: a seleção vale entre páginas.
-      bottomNavigationBar: _selecionadas.isEmpty
-          ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  children: [
-                    Semantics(
-                        liveRegion: true, child: Text('${_selecionadas.length} selecionada(s)')),
-                    TextButton(
-                        onPressed: () => setState(_selecionadas.clear), child: const Text('Limpar')),
-                    OutlinedButton.icon(
-                      onPressed: _baixando ? null : _enviarSelecao,
-                      icon: const Icon(Icons.email),
-                      label: const Text('Enviar por e-mail'),
-                    ),
-                    FilledButton.icon(
-                      onPressed: _baixando ? null : () => _baixar(_selecionadas.toList()),
-                      icon: const Icon(Icons.archive),
-                      label: Text(_baixando ? 'Gerando ZIP' : 'Baixar ZIP'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
       body: LayoutBuilder(builder: (context, limites) {
         if (_dados == null) {
           return Center(
@@ -354,7 +394,7 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
       );
 
   bool get _filtrado =>
-      _clienteId != null ||
+      (_clienteId != null && TenantContext.parceiroId == null) ||
       _filtroStatus != null ||
       _tipo != null ||
       _periodo != null ||
@@ -362,7 +402,8 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
       _busca.text.trim().isNotEmpty;
 
   void _limpar() => _filtrar(() {
-        _clienteId = null;
+        _clienteId = TenantContext.parceiroId;
+        _parceiroNome = null;
         _filtroStatus = null;
         _tipo = null;
         _periodo = null;
@@ -413,10 +454,15 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
             },
           ),
         ),
-        lista<int?>('Empresa-cliente', _clienteId, {
-          null: 'Todas as empresas-clientes',
-          for (final c in _lista('clientes')) c['id'] as int: '${c['nome']}',
-        }, (v) => _clienteId = v),
+        FiltroEmpresaParceiro(
+          largura: campo,
+          parceiroNome: _parceiroNome,
+          buscar: widget.buscarParceiros,
+          aoEscolherParceiro: (id, nome) => _filtrar(() {
+            _clienteId = id;
+            _parceiroNome = nome;
+          }),
+        ),
         lista<String?>('Tipo', _tipo,
             const {null: 'Todos', 'ENTRADA': 'Entrada', 'SAIDA': 'Saída'}, (v) => _tipo = v),
         lista<String?>('Status', _filtroStatus, const {null: 'Todos', ..._status},
@@ -484,8 +530,6 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
     final total = ((_dados!['contadores'] as _Json)['notas'] as num).toInt();
     final porPagina = (_dados!['porPagina'] as num).toInt();
     final paginas = total == 0 ? 1 : ((total - 1) ~/ porPagina) + 1;
-    final selecionaveis = itens.where(_temXml).map((n) => n['id'] as int).toList();
-    final paginaToda = selecionaveis.isNotEmpty && selecionaveis.every(_selecionadas.contains);
     return _cartao(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_somenteSemXml)
         Align(
@@ -499,14 +543,7 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
             ? 'Nenhuma NF-e corresponde aos filtros.'
             : 'Nenhuma NF-e encontrada no sistema.'),
       ] else ...[
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          value: paginaToda,
-          title: const Text('Selecionar página'),
-          onChanged: selecionaveis.isEmpty ? null : (v) => _marcar(selecionaveis, v == true),
-        ),
-        for (final n in itens) _linha(n),
+        _grade(itens),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           IconButton(
               tooltip: 'Página anterior',
@@ -532,91 +569,152 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
     ]));
   }
 
-  void _marcar(List<int> ids, bool marcar) {
-    if (marcar && {..._selecionadas, ...ids}.length > _limiteZip) {
-      _mensagem('Selecione até $_limiteZip notas por download.');
-      return;
-    }
-    setState(() => marcar ? _selecionadas.addAll(ids) : _selecionadas.removeAll(ids));
-  }
+  static bool _respondivel(_Json n) =>
+      n['tipoCodigo'] == 'ENTRADA' && '${n['chave'] ?? ''}'.length == 44 && n['manifestacao'] == null;
 
-  Widget _linha(_Json n) {
-    final id = n['id'] as int;
-    final status = '${n['status']}';
-    final emissao = n['emissao'] == null
-        ? 'sem data'
-        : DateFormat('dd/MM/yyyy').format(DateTime.parse(n['emissao']));
-    final situacaoXml = n['xmlAutorizado'] == true
+  static String _situacaoXml(_Json n) {
+    final base = n['xmlAutorizado'] == true
         ? 'XML autorizado'
         : n['xmlAssinado'] == true
             ? 'Só assinado, sem protocolo'
             : 'Sem XML';
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Checkbox(
-        semanticLabel: 'Selecionar NF-e ${n['numero']}, série ${n['serie']}',
-        value: _selecionadas.contains(id),
-        onChanged: _temXml(n) ? (v) => _marcar([id], v == true) : null,
-      ),
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+    if (n['statusCodigo'] != 'CANCELADA') return base;
+    return '$base · ${n['xmlCancelamento'] == true ? 'com' : 'sem'} XML de cancelamento';
+  }
+
+  /// Grid padrão do sistema: seleção, "Ações" em massa e menu por linha (cartões no celular).
+  /// Cada ação vale para as notas selecionadas que a aceitam; as demais ficam de fora.
+  Widget _grade(List<_Json> itens) {
+    DocAcao acao(IconData icone, String rotulo, bool Function(_Json) aceita,
+            Future<void> Function(List<_Json>) executar, {bool destrutiva = false}) =>
+        DocAcao(
+          icone: icone,
+          rotulo: rotulo,
+          destrutiva: destrutiva,
+          habilitada: (alvo) => !_baixando && alvo.any(aceita),
+          // Sem esperar: cada ação tem seu diálogo, progresso e tratamento de erro.
+          executar: (alvo) async => unawaited(executar(alvo.where(aceita).toList())),
+        );
+    List<int> ids(List<_Json> notas) => [for (final n in notas) n['id'] as int];
+    return DocumentoFiscalGrid(
+      // Mudar página ou filtro recria a grid: nada escondido continua selecionado.
+      key: ValueKey('$_pagina-$_filtrosDaTela'),
+      encolher: true,
+      textoVazio: 'Nenhuma NF-e.',
+      itens: [
+        for (final n in itens)
+          {...n, 'statusCodigo': n['status'], 'tipoCodigo': n['tipo'], 'status': _status['${n['status']}'] ?? n['status']}
+      ],
+      colunas: [
+        DocColuna('NF-e', (n) => '${n['numero'] ?? '-'}', largura: 90),
+        DocColuna('Série', (n) => '${n['serie'] ?? '-'}', largura: 60),
+        DocColuna('Emissão',
+            (n) => n['emissao'] == null ? 'sem data' : DateFormat('dd/MM/yyyy').format(DateTime.parse(n['emissao'])),
+            largura: 95),
+        DocColuna('Tipo', (n) => n['tipoCodigo'] == 'ENTRADA' ? 'Entrada' : 'Saída', largura: 70),
+        DocColuna('Emitente', (n) => '${n['emitente'] ?? '-'}', largura: 200),
+        DocColuna('Destinatário', (n) => '${n['destinatario'] ?? '-'}', largura: 200),
+        DocColuna('Valor', (n) => _reais((n['valor'] as num?) ?? 0), largura: 110),
+        DocColuna('XML', _situacaoXml, largura: 170),
+        DocColuna('Resposta à Receita', (n) => _respostas[n['manifestacao']] ?? '-', largura: 160),
+        DocColuna('Chave', (n) => '${n['chave'] ?? '-'}', largura: 280, compacta: true),
+      ],
+      corStatus: (s) => s == _status['AUTORIZADA']
+          ? GridColors.success
+          : s == _status['CANCELADA'] || s == _status['DENEGADA'] || s == _status['REJEITADA']
+              ? GridColors.errorDark
+              : GridColors.neutral,
+      acoes: [
+        acao(Icons.download, 'Baixar XML (ZIP)', _temXml, (n) => _baixar(ids(n))),
+        acao(Icons.email, 'Enviar por e-mail', _temXml, (n) => _enviarPorEmail(ids(n))),
+        acao(Icons.check_circle, 'Dar entrada', _respondivel, (n) => _manifestar(n, entrada: true)),
+        acao(Icons.block, 'Rejeitar', _respondivel, (n) => _manifestar(n, entrada: false), destrutiva: true),
+      ],
+    );
+  }
+}
+
+/// Confirmação da resposta enviada à Receita. Não tem como desfazer; nada vem marcado.
+class _DialogoManifestacao extends StatefulWidget {
+  final List<_Json> notas;
+  final bool entrada;
+
+  const _DialogoManifestacao({required this.notas, required this.entrada});
+
+  @override
+  State<_DialogoManifestacao> createState() => _DialogoManifestacaoState();
+}
+
+class _DialogoManifestacaoState extends State<_DialogoManifestacao> {
+  late String? _evento = widget.entrada ? 'CONFIRMACAO' : null;
+  String _justificativa = '';
+  bool _conferi = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final exige = _evento == 'NAO_REALIZADA';
+    final motivo = _justificativa.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final pronto = _evento != null && _conferi && (!exige || motivo.length >= 15);
+    return AlertDialog(
+      title: Text('${widget.entrada ? 'Dar entrada em' : 'Rejeitar'} ${widget.notas.length} nota(s)'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(
-                'NF-e ${n['numero'] ?? '-'} · série ${n['serie'] ?? '-'} · '
-                '${_reais((n['valor'] as num?) ?? 0)}',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text('$emissao · ${n['tipo'] == 'ENTRADA' ? 'Entrada' : 'Saída'} · '
-                '${n['emitente'] ?? '-'} > ${n['destinatario'] ?? '-'}'),
-            if (n['chave'] != null)
-              SelectableText('${n['chave']}',
-                  style: const TextStyle(fontSize: 11, color: GridColors.textMuted)),
-            const SizedBox(height: 4),
-            Wrap(spacing: 6, runSpacing: 4, children: [
-              _selo(
-                  _status[status] ?? status,
-                  status == 'AUTORIZADA'
-                      ? Icons.check_circle
-                      : status == 'CANCELADA'
-                          ? Icons.block
-                          : Icons.info,
-                  status == 'AUTORIZADA'
-                      ? GridColors.success
-                      : const {'CANCELADA', 'DENEGADA', 'REJEITADA'}.contains(status)
-                          ? GridColors.errorDark
-                          : GridColors.neutral),
-              _selo(
-                  situacaoXml,
-                  n['xmlAutorizado'] == true ? Icons.check_circle : Icons.warning,
-                  n['xmlAutorizado'] == true ? GridColors.success : GridColors.warningDark),
-              if (status == 'CANCELADA')
-                _selo(
-                    n['xmlCancelamento'] == true
-                        ? 'XML de cancelamento'
-                        : 'Sem XML de cancelamento',
-                    n['xmlCancelamento'] == true ? Icons.check_circle : Icons.warning,
-                    n['xmlCancelamento'] == true ? GridColors.success : GridColors.warningDark),
-            ]),
+            Text(widget.entrada
+                ? 'Envia à SEFAZ a Confirmação da Operação. Não há como desfazer. Não lança estoque nem financeiro.'
+                : 'A resposta escolhida é enviada à SEFAZ. Não há como desfazer.'),
+            const SizedBox(height: 12),
+            for (final n in widget.notas) Text('• NF-e ${n['numero'] ?? '-'} · ${n['emitente'] ?? '-'}'),
+            if (!widget.entrada) ...[
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final e in const {
+                  'DESCONHECIMENTO': 'Desconheço a operação',
+                  'NAO_REALIZADA': 'Operação não realizada',
+                }.entries)
+                  ChoiceChip(
+                    label: Text(e.value),
+                    selected: _evento == e.key,
+                    onSelected: (_) => setState(() {
+                      _evento = e.key;
+                      _conferi = false;
+                    }),
+                  ),
+              ]),
+            ],
+            if (exige) ...[
+              const SizedBox(height: 12),
+              TextField(
+                maxLength: 255,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                    labelText: 'Justificativa (mínimo 15 caracteres)', border: OutlineInputBorder()),
+                onChanged: (v) => setState(() {
+                  _justificativa = v;
+                  _conferi = false;
+                }),
+              ),
+            ],
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('Conferi as notas e quero enviar'),
+              value: _conferi,
+              onChanged: _evento == null ? null : (v) => setState(() => _conferi = v ?? false),
+            ),
           ]),
         ),
       ),
-      IconButton(
-        tooltip: 'Baixar XML desta nota',
-        onPressed: _temXml(n) && !_baixando ? () => _baixar([id]) : null,
-        icon: const Icon(Icons.download),
-      ),
-    ]);
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(
+          onPressed: pronto
+              ? () => Navigator.pop(context, (evento: _evento!, justificativa: exige ? motivo : null))
+              : null,
+          child: const Text('Enviar à SEFAZ'),
+        ),
+      ],
+    );
   }
-
-  Widget _selo(String texto, IconData icone, Color cor) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-            border: Border.all(color: cor), borderRadius: BorderRadius.circular(12)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icone, size: 14, color: cor),
-          const SizedBox(width: 4),
-          Flexible(
-              child: Text(texto,
-                  style: const TextStyle(fontSize: 12, color: GridColors.textSecondary))),
-        ]),
-      );
 }
