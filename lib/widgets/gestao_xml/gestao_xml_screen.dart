@@ -226,6 +226,8 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
                 }))
             .timeout(const Duration(minutes: 2));
         if (r.statusCode == 401) SessionExpiredHandler.handle();
+        // erro de gateway/servidor: o evento pode ter chegado à SEFAZ, vale o mesmo que ficar sem resposta
+        if (r.statusCode >= 500) throw Exception('HTTP ${r.statusCode}');
         final corpo = r.bodyBytes.isEmpty ? const {} : jsonDecode(utf8.decode(r.bodyBytes)) as Map;
         if (r.statusCode == 200 && corpo['status'] == 'REGISTRADO') {
           registradas++;
@@ -570,7 +572,8 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
   }
 
   static bool _respondivel(_Json n) =>
-      n['tipoCodigo'] == 'ENTRADA' && '${n['chave'] ?? ''}'.length == 44 && n['manifestacao'] == null;
+      n['tipoCodigo'] == 'ENTRADA' && '${n['chave'] ?? ''}'.length == 44 && n['manifestacao'] == null &&
+      !const {'CANCELADA', 'DENEGADA'}.contains(n['statusCodigo']);
 
   static String _situacaoXml(_Json n) {
     final base = n['xmlAutorizado'] == true

@@ -79,10 +79,10 @@ void main() {
 
     testWidgets('ActionGate oculta child quando não tem permissão (INSERT)',
         (WidgetTester tester) async {
-      // Arrange: usuário com apenas VIEW (não INSERT)
+      // Arrange: sem VIEW (quem vê faz tudo) e sem INSERT
       final userInfo = _buildUserWithPermissions(
         permissions: {
-          AppScreen.contasPagar: {AppAction.view} // Sem INSERT
+          AppScreen.contasPagar: {AppAction.delete} // Sem VIEW e sem INSERT
         },
       );
       AuthUtility.userInfo = userInfo;
@@ -234,10 +234,10 @@ void main() {
 
     testWidgets('ActionGate bloqueia múltiplas ações conforme permissões',
         (WidgetTester tester) async {
-      // Arrange: usuário com VIEW+INSERT, mas sem UPDATE+DELETE
+      // Arrange: sem VIEW, só valem as ações marcadas
       final userInfo = _buildUserWithPermissions(
         permissions: {
-          AppScreen.contasPagar: {AppAction.view, AppAction.insert}
+          AppScreen.contasPagar: {AppAction.insert, AppAction.update}
         },
       );
       AuthUtility.userInfo = userInfo;
@@ -274,9 +274,9 @@ void main() {
       );
 
       // Assert
-      expect(find.text('Ver'), findsOneWidget);
+      expect(find.text('Ver'), findsNothing); // Bloqueado
       expect(find.text('Inserir'), findsOneWidget);
-      expect(find.text('Editar'), findsNothing); // Bloqueado
+      expect(find.text('Editar'), findsOneWidget);
       expect(find.text('Deletar'), findsNothing); // Bloqueado
     });
   });
