@@ -73,4 +73,22 @@ void main() {
 
     expect(find.textContaining('Você não tem acesso'), findsOneWidget);
   });
+
+  testWidgets('falha ao trocar de referência não deixa a lista antiga para faturar', (t) async {
+    var chamadas = 0;
+    await abrir(
+        t,
+        MensalidadeLoteScreen(
+          buscar: (_) async => chamadas++ == 0 ? _ok(_lista) : http.Response('', 500),
+        ),
+        tamanho: const Size(900, 800));
+
+    await t.tap(find.byType(DropdownButton<int>).last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('${DateTime.now().year - 1}').last);
+    await t.pumpAndSettle();
+
+    expect(find.text('Ana'), findsNothing);
+    expect(find.textContaining('Marcar todos'), findsNothing);
+  });
 }

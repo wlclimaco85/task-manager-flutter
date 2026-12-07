@@ -54,11 +54,14 @@ class _MensalidadeLoteScreenState extends State<MensalidadeLoteScreen> {
     setState(() {
       _carregando = true;
       _erro = null;
+      _itens = [];
       _marcados.clear();
     });
+    final referencia = _referencia;
     try {
       final r = await (widget.buscar ?? TenantContext.get)('$_base?$_referencia');
-      if (!mounted) return;
+      // Resposta de uma referencia que ja nao esta na tela e' descartada.
+      if (!mounted || referencia != _referencia) return;
       if (r.statusCode != 200) {
         setState(() {
           _carregando = false;
@@ -259,7 +262,10 @@ class _MensalidadeLoteScreenState extends State<MensalidadeLoteScreen> {
   Widget _linha(Map<String, dynamic> item) {
     final status = item['status']?.toString() ?? '';
     final id = _id(item);
-    const rotulos = {'PENDENTE': 'Pendente', 'EMITIDA': 'Emitida', 'ERRO': 'Erro', 'IGNORADA': 'Ignorada'};
+    const rotulos = {'PENDENTE': 'Pendente', 'EMITIDA': 'Emitida', 'ERRO': 'Erro',
+      'IGNORADA': 'Ignorada',
+      'CONFERIR': 'Sem resposta: conferir na prefeitura'
+    };
     return ListTile(
       leading: Checkbox(
         value: _marcados.contains(id),
@@ -279,10 +285,13 @@ class _MensalidadeLoteScreenState extends State<MensalidadeLoteScreen> {
                   ? _alterarValor(item)
                   : _ajustar(item, ignorada: acao == 'ignorar'),
               itemBuilder: (_) => [
-                if (status != 'IGNORADA') ...const [
+                if (status == 'CONFERIR')
+                  const PopupMenuItem(value: 'voltar', child: Text('Conferi: voltar a cobrar')),
+                if (status != 'IGNORADA' && status != 'CONFERIR') ...const [
                   PopupMenuItem(value: 'valor', child: Text('Alterar valor deste mês')),
                   PopupMenuItem(value: 'ignorar', child: Text('Não cobrar neste mês')),
-                ] else
+                ],
+                if (status == 'IGNORADA')
                   const PopupMenuItem(value: 'voltar', child: Text('Voltar a cobrar')),
               ],
             ),

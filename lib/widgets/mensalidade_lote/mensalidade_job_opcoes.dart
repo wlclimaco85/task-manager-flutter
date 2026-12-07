@@ -22,6 +22,7 @@ class _MensalidadeJobOpcoes extends StatefulWidget {
 class _MensalidadeJobOpcoesState extends State<_MensalidadeJobOpcoes> {
   static String get _url => '${ApiLinks.baseUrl}/api/mensalidades/lote/config';
   bool _carregando = true;
+  bool _carregou = false;
   bool _faturar = false;
   String? _produtoId;
   String? _serieId;
@@ -42,6 +43,7 @@ class _MensalidadeJobOpcoesState extends State<_MensalidadeJobOpcoes> {
       _faturar = dados['faturarAutomatico'] == true;
       _produtoId = dados['produtoId']?.toString();
       _serieId = dados['serieId']?.toString();
+      _carregou = true;
     } catch (e, s) {
       AppLogger.i.error('Opções do job de mensalidade: $e', s);
       _erro = 'Não foi possível carregar as opções.';
@@ -111,7 +113,7 @@ class _MensalidadeJobOpcoesState extends State<_MensalidadeJobOpcoes> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-        FilledButton(onPressed: _carregando ? null : _salvar, child: const Text('Salvar')),
+        FilledButton(onPressed: _carregou ? _salvar : null, child: const Text('Salvar')),
       ],
     );
   }
