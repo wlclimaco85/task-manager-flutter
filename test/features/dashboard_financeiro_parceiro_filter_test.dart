@@ -28,8 +28,7 @@ void main() {
 
     expect(source, contains('parceiroId: _parceiroId'));
     expect(source, contains('_parceiroId = pegarParceiroLogada()'));
-    expect(source, contains("_inputDecoration('Empresa')"));
-    expect(source, contains("_inputDecoration('Parceiro')"));
-    expect(source, contains('onChanged: null'));
+    expect(source, contains('FiltroEmpresaParceiro('));
+    expect(source, contains('bloqueado: true'));
   });
 }
