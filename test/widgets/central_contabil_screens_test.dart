@@ -247,4 +247,19 @@ void main() {
     expect(enviados.single, contains('/api/captura-dfe/buscar'));
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('filtro de chave vale também para as recebidas', (t) async {
+    final urls = <String>[];
+    await abrir(t, const Size(1900, 2400), GestaoXmlScreen(buscar: (url) {
+      urls.add(url);
+      return _buscaXml(url);
+    }));
+
+    await t.enterText(find.widgetWithText(TextField, 'Chave ou número'), '25');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+
+    expect(urls.lastWhere((u) => u.contains('captura-dfe')), contains('busca=25'));
+    expect(find.text('Nenhum documento recebido corresponde aos filtros.'), findsOneWidget);
+  });
 }

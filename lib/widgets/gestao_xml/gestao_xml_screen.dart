@@ -114,6 +114,16 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
     };
   }
 
+  /// Os mesmos filtros nos nomes da consulta dos documentos recebidos, onde tipo é o do documento.
+  Map<String, String> get _filtrosRecebidas {
+    final f = _filtrosDaTela;
+    return {
+      for (final chave in const ['inicio', 'fim', 'status', 'busca'])
+        if (f[chave] != null) chave: f[chave]!,
+      if (_tipo != null) 'operacao': _tipo!,
+    };
+  }
+
   Future<void> _carregar() async {
     final pedido = ++_pedido;
     setState(() => _carregando = true);
@@ -466,6 +476,7 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
                       enviar: _post,
                       salvar: _salvarZip,
                       parceiroId: _clienteId,
+                      filtros: _filtrosRecebidas,
                     ),
                   ])),
               ],

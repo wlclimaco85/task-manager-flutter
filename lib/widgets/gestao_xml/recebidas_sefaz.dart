@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show Uint8List;
+import 'package:flutter/foundation.dart' show Uint8List, mapEquals;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -29,13 +29,17 @@ class RecebidasSefaz extends StatefulWidget {
   final Future<void> Function(String nome, Uint8List bytes) salvar;
   final int? parceiroId;
 
+  /// Período, tipo, status e chave escolhidos na tela.
+  final Map<String, String> filtros;
+
   const RecebidasSefaz(
       {super.key,
       required this.url,
       required this.buscar,
       required this.enviar,
       required this.salvar,
-      this.parceiroId});
+      this.parceiroId,
+      this.filtros = const {}});
 
   @override
   State<RecebidasSefaz> createState() => _RecebidasSefazState();
@@ -57,7 +61,7 @@ class _RecebidasSefazState extends State<RecebidasSefaz> {
   @override
   void didUpdateWidget(covariant RecebidasSefaz anterior) {
     super.didUpdateWidget(anterior);
-    if (anterior.parceiroId != widget.parceiroId) {
+    if (anterior.parceiroId != widget.parceiroId || !mapEquals(anterior.filtros, widget.filtros)) {
       _pagina = 0;
       _carregar();
     }
@@ -69,6 +73,7 @@ class _RecebidasSefazState extends State<RecebidasSefaz> {
     try {
       final r = await widget.buscar(widget.url('/api/captura-dfe/documentos', {
         'pagina': '$_pagina',
+        ...widget.filtros,
         if (widget.parceiroId != null) 'parceiroId': '${widget.parceiroId}',
       }));
       if (!mounted || pedido != _pedido) return;
@@ -135,11 +140,15 @@ class _RecebidasSefazState extends State<RecebidasSefaz> {
         TextButton(onPressed: _carregar, child: const Text('Tentar novamente')),
       ]);
     }
-    if (itens.isEmpty && _pagina == 0) return const Text('Nenhum documento recebido da SEFAZ.');
+    if (itens.isEmpty && _pagina == 0) {
+      return Text(widget.filtros.isEmpty
+          ? 'Nenhum documento recebido da SEFAZ.'
+          : 'Nenhum documento recebido corresponde aos filtros.');
+    }
     final dia = DateFormat('dd/MM/yyyy');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DocumentoFiscalGrid(
-        key: ValueKey('$_pagina-${widget.parceiroId}'),
+        key: ValueKey('$_pagina-${widget.parceiroId}-${widget.filtros}'),
         encolher: true,
         menuCompleto: true,
         textoVazio: 'Nenhum documento.',
