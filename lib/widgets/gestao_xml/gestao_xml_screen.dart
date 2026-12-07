@@ -603,6 +603,7 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
       // Mudar página ou filtro recria a grid: nada escondido continua selecionado.
       key: ValueKey('$_pagina-$_filtrosDaTela'),
       encolher: true,
+      menuNoInicio: true,
       textoVazio: 'Nenhuma NF-e.',
       itens: [
         for (final n in itens)

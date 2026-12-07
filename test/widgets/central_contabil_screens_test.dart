@@ -90,6 +90,19 @@ void main() {
     });
   }
 
+  testWidgets('3 pontinhos ficam visíveis no início da linha e listam as quatro ações', (t) async {
+    await abrir(t, const Size(1366, 2400), GestaoXmlScreen(buscar: (_) async => _ok(_xml)));
+
+    final pontinhos = find.byTooltip('Ações do documento').first;
+    expect(t.getRect(pontinhos).right, lessThan(400));
+    await t.tap(pontinhos);
+    await t.pumpAndSettle();
+    for (final r in ['Baixar XML (ZIP)', 'Enviar por e-mail', 'Dar entrada', 'Rejeitar']) {
+      expect(find.text(r), findsOneWidget);
+    }
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('selecionar a página ignora nota sem XML e envia só as válidas no ZIP', (t) async {
     String? corpo;
     Uint8List? salvo;
