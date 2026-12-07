@@ -26,6 +26,7 @@ import '../../../web/dialogs/export_power_bi_dialog.dart';
 import '../../../widgets/anexo_financeiro_widget.dart';
 import '../../../utils/grid_texts.dart';
 import '../../../utils/dropdown_helpers.dart';
+import '../../widgets/mensalidade_lote/mensalidade_lote_screen.dart';
 import '../../../models/auth_utility.dart';
 import '../../../widgets/finance/financeiro_parceiro_field_rules.dart';
 
@@ -542,6 +543,12 @@ class _WebContaReceberGridScreenState extends State<WebContaReceberGridScreen> {
                   fieldOrder: 58),
             ],
             headerActions: [
+              if (widget.categoriaFinanceiraIdFixa != null && MensalidadeLoteScreen.disponivel)
+                FilledButton.icon(
+                  onPressed: () => MensalidadeLoteScreen.abrir(context),
+                  icon: const Icon(Icons.receipt_long, size: 18),
+                  label: const Text('Faturar mensalidades'),
+                ),
               // Fix card #470: este botão importava arquivo de retorno
               // bancário (CSV/REM/RET/TXT via /api/importacao/conta-receber),
               // mas estava rotulado "Importar Boleto" -- confundia com

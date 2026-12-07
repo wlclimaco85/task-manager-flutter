@@ -5,9 +5,8 @@ import '../../../utils/api_links.dart';
 import '../../../utils/dropdown_helpers.dart';
 import '../../../utils/parceiro_form_rules.dart';
 import '../../../widgets/nfse_logo_dialog.dart';
-import '../../../widgets/parceiro_faturamento_dialog.dart';
 import '../../../widgets/generic_grid_windows_screen.dart'
-    show BulkAction, CustomAction;
+    show CustomAction;
 import '../../windows/screens/details/parceiro_detail_screen.dart';
 
 class WindowsParceiroGridScreen extends StatelessWidget {
@@ -24,15 +23,6 @@ class WindowsParceiroGridScreen extends StatelessWidget {
       toJson: (a) => a,
       customActions: () => [
         CustomAction<Map<String, dynamic>>(
-          icon: Icons.receipt_long,
-          label: 'Faturar',
-          onPressed: (context, item) => showParceiroFaturamentoDialog(
-            context,
-            parceiroIds: [_id(item)],
-            todos: false,
-          ),
-        ),
-        CustomAction<Map<String, dynamic>>(
           icon: Icons.image_outlined,
           label: 'Logo NFS-e',
           onPressed: (context, item) => showDialog<void>(
@@ -43,28 +33,6 @@ class WindowsParceiroGridScreen extends StatelessWidget {
               enviar: (bytes, nome) => NfseLogoService.enviarParceiro(_id(item), bytes, nome),
             ),
           ),
-        ),
-      ],
-      bulkActions: [
-        BulkAction<Map<String, dynamic>>(
-          icon: Icons.receipt_long,
-          label: 'Faturar selecionados',
-          onPressed: (context, items) => showParceiroFaturamentoDialog(
-            context,
-            parceiroIds: items.map(_id).toList(),
-            todos: false,
-          ),
-        ),
-      ],
-      headerActions: [
-        OutlinedButton.icon(
-          onPressed: () => showParceiroFaturamentoDialog(
-            context,
-            parceiroIds: const [],
-            todos: true,
-          ),
-          icon: const Icon(Icons.receipt_long, size: 18),
-          label: const Text('Faturar todos'),
         ),
       ],
       fieldOverrides: [

@@ -18,6 +18,9 @@ Future<void> showParceiroFaturamentoDialog(
   BuildContext context, {
   required List<int> parceiroIds,
   required bool todos,
+  int? mes,
+  int? ano,
+  List<String>? linhas,
 }) {
   return showDialog<void>(
     context: context,
@@ -25,6 +28,9 @@ Future<void> showParceiroFaturamentoDialog(
     builder: (_) => ParceiroFaturamentoDialog(
       parceiroIds: parceiroIds,
       todos: todos,
+      mes: mes,
+      ano: ano,
+      linhas: linhas,
     ),
   );
 }
@@ -32,11 +38,19 @@ Future<void> showParceiroFaturamentoDialog(
 class ParceiroFaturamentoDialog extends StatefulWidget {
   final List<int> parceiroIds;
   final bool todos;
+  final int? mes;
+  final int? ano;
+
+  /// "nome|R$ valor" de cada parceiro, quando quem chama já sabe (evita uma consulta por parceiro).
+  final List<String>? linhas;
 
   const ParceiroFaturamentoDialog({
     super.key,
     required this.parceiroIds,
     required this.todos,
+    this.mes,
+    this.ano,
+    this.linhas,
   });
 
   @override
@@ -50,6 +64,7 @@ class _ParceiroFaturamentoDialogState extends State<ParceiroFaturamentoDialog> {
   String? _produtoId;
   String? _serieId;
   bool _enviando = false;
+  int _enviados = 0;
   late int _mes;
   late int _ano;
   String? _servicoNome;
@@ -60,8 +75,8 @@ class _ParceiroFaturamentoDialogState extends State<ParceiroFaturamentoDialog> {
     super.initState();
     // Referencia = mes/ano em que o popUp esta sendo aberto (a observacao usa o mes anterior).
     final hoje = DateTime.now();
-    _mes = hoje.month;
-    _ano = hoje.year;
+    _mes = widget.mes ?? hoje.month;
+    _ano = widget.ano ?? hoje.year;
   }
 
   void _atualizarObservacaoPadrao() {
@@ -166,7 +181,11 @@ class _ParceiroFaturamentoDialogState extends State<ParceiroFaturamentoDialog> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.receipt_long),
-          label: Text(_enviando ? 'Faturando...' : 'Faturar'),
+          label: Text(!_enviando
+              ? 'Faturar'
+              : _enviados > 0
+                  ? 'Faturando $_enviados de ${widget.parceiroIds.length}'
+                  : 'Faturando...'),
           style: ElevatedButton.styleFrom(
             backgroundColor: GridColors.primary,
             foregroundColor: Colors.white,
@@ -251,7 +270,8 @@ class _ParceiroFaturamentoDialogState extends State<ParceiroFaturamentoDialog> {
           'no respectivo parceiro.';
     } else {
       setState(() => _enviando = true);
-      final linhas = await Future.wait(widget.parceiroIds.map(_linhaConfirmacao));
+      final linhas = widget.linhas ??
+          await Future.wait(widget.parceiroIds.map(_linhaConfirmacao));
       if (!mounted) return false;
       setState(() => _enviando = false);
       if (linhas.length == 1) {
@@ -294,31 +314,56 @@ class _ParceiroFaturamentoDialogState extends State<ParceiroFaturamentoDialog> {
     if (!await _confirmar()) return;
     if (!mounted) return;
     setState(() => _enviando = true);
-    final response = await ParceiroFaturamentoService.faturar(
-      parceiroIds: widget.parceiroIds,
-      todos: widget.todos,
-      produtoId: int.parse(_produtoId!),
-      serieId: int.parse(_serieId!),
-      observacao: _observacaoController.text,
-      mesReferencia: _mes,
-      anoReferencia: _ano,
-    );
-    if (!mounted) return;
-    setState(() => _enviando = false);
-    if (!response.isSuccess || response.body == null) {
-      _mostrarResultado(
-        titulo: 'Faturamento nao concluido',
-        mensagem: _mensagemErro(response.body, response.statusCode),
-        erro: true,
+    // Um parceiro por chamada: mostra o andamento e um lote grande não estoura o tempo da requisição.
+    final lotes = widget.todos
+        ? [widget.parceiroIds]
+        : [for (final id in widget.parceiroIds) [id]];
+    var falhas = 0;
+    var sucessos = 0;
+    final resultados = <dynamic>[];
+    for (var i = 0; i < lotes.length; i++) {
+      setState(() => _enviados = i + 1);
+      final response = await ParceiroFaturamentoService.faturar(
+        parceiroIds: lotes[i],
+        todos: widget.todos,
+        produtoId: int.parse(_produtoId!),
+        serieId: int.parse(_serieId!),
+        observacao: _observacaoController.text,
+        mesReferencia: _mes,
+        anoReferencia: _ano,
       );
-      return;
+      if (!mounted) return;
+      final body = response.body;
+      if (!response.isSuccess || body == null) {
+        // Falha na primeira chamada vale para o lote todo (permissão, série, rede).
+        if (i == 0) {
+          setState(() {
+            _enviando = false;
+            _enviados = 0;
+          });
+          _mostrarResultado(
+            titulo: 'Faturamento nao concluido',
+            mensagem: _mensagemErro(body, response.statusCode),
+            erro: true,
+          );
+          return;
+        }
+        falhas++;
+        resultados.add({
+          'parceiroNome': 'Parceiro #${lotes[i].first}',
+          'sucesso': false,
+          'mensagem': _mensagemErro(body, response.statusCode),
+        });
+        continue;
+      }
+      falhas += (body['falhas'] as num?)?.toInt() ?? 0;
+      sucessos += (body['sucessos'] as num?)?.toInt() ?? 0;
+      if (body['resultados'] is List) resultados.addAll(body['resultados'] as List);
     }
-
-    final body = response.body!;
-    final falhas = (body['falhas'] as num?)?.toInt() ?? 0;
-    final sucessos = (body['sucessos'] as num?)?.toInt() ?? 0;
-    final resultados =
-        body['resultados'] is List ? body['resultados'] as List : const [];
+    setState(() {
+      _enviando = false;
+      _enviados = 0;
+    });
     final detalhes = resultados
         .whereType<Map>()
         .where((item) => item['sucesso'] != true)

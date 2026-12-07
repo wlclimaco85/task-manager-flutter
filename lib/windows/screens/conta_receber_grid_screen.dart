@@ -8,6 +8,7 @@ import '../../../customization/dynamic_grid_windows_screen.dart';
 import '../../../models/conta_receber_model.dart';
 import '../../../utils/api_links.dart';
 import '../../../utils/dropdown_helpers.dart';
+import '../../widgets/mensalidade_lote/mensalidade_lote_screen.dart';
 import '../../../models/auth_utility.dart';
 import '../../../utils/grid_colors.dart';
 import '../../../utils/tenant_context.dart';
@@ -518,6 +519,12 @@ class _WindowsContaReceberGridScreenState
                   fieldOrder: 58),
             ],
             headerActions: [
+              if (widget.categoriaFinanceiraIdFixa != null && MensalidadeLoteScreen.disponivel)
+                FilledButton.icon(
+                  onPressed: () => MensalidadeLoteScreen.abrir(context),
+                  icon: const Icon(Icons.receipt_long, size: 18),
+                  label: const Text('Faturar mensalidades'),
+                ),
               // Fix card #470: este botão importava arquivo de retorno
               // bancário (CSV/REM/RET/TXT via /api/importacao/conta-receber),
               // mas estava rotulado como boleto -- confundia com importação

@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import '../../../models/auth_utility.dart';
 import '../../../services/tela_caller.dart';
 import '../../../utils/api_links.dart';
+import '../../widgets/mensalidade_lote/mensalidade_job_opcoes.dart';
 import '../../../utils/tenant_context.dart';
 import '../../../widgets/automacao_fiscal_screen.dart';
 import '../../../widgets/importacao_sintegra_card.dart';
@@ -887,8 +888,8 @@ class _JobsSectionState extends State<_JobsSection> {
       'cron': 'Diario 23:59'
     },
     {
-      'nome': 'MensalidadeEscritorioJob',
-      'label': 'Mensalidade do Escritorio (gera parcela)',
+      'nome': 'MensalidadeGeracaoJob.gerarMensalidades',
+      'label': 'Mensalidades (gera pendentes)',
       'cron': '1o dia do mes 06:00'
     },
     {
@@ -1171,6 +1172,11 @@ class _JobsSectionState extends State<_JobsSection> {
                         overflow: TextOverflow.ellipsis),
                 ])),
             Row(mainAxisSize: MainAxisSize.min, children: [
+              if (nome.startsWith('MensalidadeGeracaoJob'))
+                IconButton(
+                    icon: const Icon(Icons.settings, size: 18),
+                    tooltip: 'Opcoes: faturar automaticamente',
+                    onPressed: () => showMensalidadeJobOpcoes(context)),
               IconButton(
                   icon: Icon(histAberto ? Icons.expand_less : Icons.history,
                       size: 18),
