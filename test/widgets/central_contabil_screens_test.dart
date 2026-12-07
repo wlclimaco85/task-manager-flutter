@@ -208,4 +208,35 @@ void main() {
     final comercial = MenuConfig.groups.firstWhere((g) => g.id == 'comercial').items.map((i) => i.id);
     expect(comercial, isNot(contains('painel_fiscal')));
   });
+
+  testWidgets('buscar na SEFAZ mostra o resultado e abre as recebidas, sem mandar ao GED', (t) async {
+    final enviados = <String>[];
+    await abrir(
+        t,
+        const Size(1366, 2400),
+        GestaoXmlScreen(
+          buscar: (url) async => url.contains('captura-dfe/documentos')
+              ? _ok({
+                  'itens': [
+                    {'id': 9, 'tipo': 'NOTA', 'chave': '4' * 44, 'emitenteNome': 'Fornecedor SEFAZ', 'valor': 10.0}
+                  ],
+                  'temMais': false,
+                })
+              : _ok(_xml),
+          enviar: (url, corpo) async {
+            enviados.add(url);
+            return _ok({'novos': 1, 'mensagem': '1 documento(s) novo(s) da SEFAZ.', 'cnpjs': []});
+          },
+        ));
+
+    await t.tap(find.text('Buscar na SEFAZ'));
+    await t.pumpAndSettle();
+    expect(find.text('1 documento(s) novo(s) da SEFAZ.'), findsOneWidget);
+    await t.tap(find.text('Fechar'));
+    await t.pumpAndSettle();
+
+    expect(find.text('Fornecedor SEFAZ'), findsOneWidget);
+    expect(enviados.single, contains('/api/captura-dfe/buscar'));
+    expect(t.takeException(), isNull);
+  });
 }

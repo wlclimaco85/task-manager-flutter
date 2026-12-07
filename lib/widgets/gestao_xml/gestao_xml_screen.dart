@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'exportar_excel_dialog.dart';
 import 'exportar_xml_dialog.dart';
+import 'recebidas_sefaz.dart';
 
 import '../../services/session_expired_handler.dart';
 import '../../utils/api_links.dart';
@@ -76,6 +77,8 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
   String? _tipo;
   DateTimeRange? _periodo;
   bool _somenteSemXml = false;
+  bool _recebidas = false;
+  int _versaoRecebidas = 0;
   int _pagina = 0;
   final _busca = TextEditingController();
 
@@ -260,6 +263,68 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
     if (mounted) await _carregar();
   }
 
+  /// Consulta a SEFAZ agora, só para os CNPJs com a captura ativada.
+  Future<void> _buscarNaSefaz() async {
+    setState(() => _baixando = true);
+    try {
+      final r = await _post(
+              _url('/api/captura-dfe/buscar', {if (_clienteId != null) 'parceiroId': '$_clienteId'}), '{}')
+          .timeout(const Duration(minutes: 3));
+      if (r.statusCode == 401) SessionExpiredHandler.handle();
+      if (r.statusCode == 403) {
+        if (mounted) _mensagem('Sem permissão na Captura de NF-e. Solicite ao administrador.');
+        return;
+      }
+      if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
+      final corpo = jsonDecode(utf8.decode(r.bodyBytes)) as _Json;
+      if (!mounted) return;
+      setState(() {
+        _recebidas = true;
+        _versaoRecebidas++;
+      });
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Busca na SEFAZ'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Text([
+                corpo['mensagem'],
+                for (final c in (corpo['cnpjs'] as List)) '${c['nome']}: ${c['resultado']}',
+              ].join('\n\n')),
+            ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fechar'))],
+        ),
+      );
+    } catch (e, st) {
+      AppLogger.i.error('Gestão de XML: falha ao buscar na SEFAZ ($e)', st);
+      if (mounted) _mensagem('A busca não respondeu. Confira em Recebidas da SEFAZ antes de repetir.');
+    } finally {
+      if (mounted) setState(() => _baixando = false);
+    }
+  }
+
+  Future<void> _mandarAoGed(List<int> ids) async {
+    setState(() => _baixando = true);
+    try {
+      final r = await _post(_url('/api/gestao-xml/ged'), jsonEncode({'ids': ids}));
+      if (r.statusCode == 401) SessionExpiredHandler.handle();
+      if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
+      final c = jsonDecode(utf8.decode(r.bodyBytes)) as _Json;
+      if (mounted) {
+        _mensagem('GED do cliente: ${c['enviados']} enviado(s), ${c['jaEstavam']} já estava(m), '
+            '${c['ignorados']} sem XML autorizado ou sem cliente.');
+      }
+    } catch (e, st) {
+      AppLogger.i.error('Gestão de XML: falha ao enviar ${ids.length} nota(s) ao GED ($e)', st);
+      if (mounted) _mensagem('Não foi possível enviar ao GED.');
+    } finally {
+      if (mounted) setState(() => _baixando = false);
+    }
+  }
+
   void _exportarPorPeriodo() => showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -349,6 +414,12 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Wrap(spacing: 8, runSpacing: 8, children: [
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                        onPressed: _baixando ? null : _buscarNaSefaz,
+                        icon: const Icon(Icons.cloud_download),
+                        label: const Text('Buscar na SEFAZ'),
+                      ),
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                         onPressed: _exportarPorPeriodo,
@@ -367,9 +438,31 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
                 if (_erro != null)
                   _faixa(Icons.warning, GridColors.errorDark, GridColors.errorLight,
                       '$_erro A lista abaixo é a carregada antes.'),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('NF-e do sistema')),
+                      ButtonSegment(value: true, label: Text('Recebidas da SEFAZ')),
+                    ],
+                    selected: {_recebidas},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (v) => setState(() => _recebidas = v.first),
+                  ),
+                ),
                 _filtros(largura),
-                _contadores(largura),
-                _notas(),
+                if (!_recebidas) _contadores(largura),
+                if (!_recebidas)
+                  _notas()
+                else
+                  _cartao(RecebidasSefaz(
+                    key: ValueKey(_versaoRecebidas),
+                    url: _url,
+                    buscar: widget.buscar ?? TenantContext.get,
+                    enviar: _post,
+                    salvar: _salvarZip,
+                    parceiroId: _clienteId,
+                  )),
               ],
             ),
           ),
@@ -631,6 +724,8 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
       acoes: [
         acao(Icons.download, 'Baixar XML (ZIP)', _temXml, (n) => _baixar(ids(n))),
         acao(Icons.email, 'Enviar por e-mail', _temXml, (n) => _enviarPorEmail(ids(n))),
+        acao(Icons.drive_folder_upload, 'Mandar para o GED do cliente', (n) => n['xmlAutorizado'] == true,
+            (n) => _mandarAoGed(ids(n))),
         acao(Icons.check_circle, 'Dar entrada', _respondivel, (n) => _manifestar(n, entrada: true)),
         acao(Icons.block, 'Rejeitar', _respondivel, (n) => _manifestar(n, entrada: false), destrutiva: true),
       ],
