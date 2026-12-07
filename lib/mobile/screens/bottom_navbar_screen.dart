@@ -1,3 +1,4 @@
+import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
 import '../../widgets/painel_fiscal/painel_fiscal_screen.dart';
 import '../../features/escrituracao_fiscal/screens/escrituracao_list_screen.dart';
 import '../../widgets/diagnostico_esocial/diagnostico_esocial_screen.dart';
@@ -1639,19 +1640,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const PainelFiscalScreen(cabecalhoMobile: true)));
         break;
       case "Dashboard Fiscal":
-        nav = Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const Scaffold(
-              appBar: UserBannerAppBar(
-                screenTitle: 'Dashboard Fiscal',
-                showFilterButton: false,
-                showBackButton: true,
-              ),
-              body: SafeArea(child: DashboardComercialMercadoriasScreen()),
-            ),
-          ),
-        );
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const DashboardFiscalScreen(cabecalhoMobile: true)));
         break;
       case "Dashboard DP":
         nav = Navigator.push(
