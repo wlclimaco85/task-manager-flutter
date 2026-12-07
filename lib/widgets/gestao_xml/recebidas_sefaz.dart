@@ -141,7 +141,7 @@ class _RecebidasSefazState extends State<RecebidasSefaz> {
       DocumentoFiscalGrid(
         key: ValueKey('$_pagina-${widget.parceiroId}'),
         encolher: true,
-        menuNoInicio: true,
+        menuCompleto: true,
         textoVazio: 'Nenhum documento.',
         itens: [
           for (final d in itens) {...d, 'tipoCodigo': d['tipo'], 'status': _tipos['${d['tipo']}'] ?? d['tipo']}

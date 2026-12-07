@@ -61,6 +61,9 @@ final _xml = {
   ],
 };
 
+Future<http.Response> _buscaXml(String url) async =>
+    url.contains('captura-dfe') ? _ok({'itens': [], 'temMais': false}) : _ok(_xml);
+
 void main() {
   Future<void> abrir(WidgetTester t, Size tamanho, Widget tela) async {
     t.view.physicalSize = tamanho;
@@ -81,7 +84,7 @@ void main() {
     });
 
     testWidgets('gestão de XML não estoura em ${tamanho.width.toInt()} px', (t) async {
-      await abrir(t, tamanho, GestaoXmlScreen(buscar: (_) async => _ok(_xml)));
+      await abrir(t, tamanho, GestaoXmlScreen(buscar: _buscaXml));
 
       expect(find.textContaining('A lista mostra apenas NF-e'), findsOneWidget);
       expect(find.textContaining('123'), findsWidgets);
@@ -90,11 +93,15 @@ void main() {
     });
   }
 
-  testWidgets('3 pontinhos ficam visíveis no início da linha e listam as quatro ações', (t) async {
-    await abrir(t, const Size(1366, 2400), GestaoXmlScreen(buscar: (_) async => _ok(_xml)));
+  testWidgets('NF-e e SEFAZ começam ativas e os 3 pontinhos ficam no fim da linha', (t) async {
+    await abrir(t, const Size(1366, 2400), GestaoXmlScreen(buscar: _buscaXml));
 
     final pontinhos = find.byTooltip('Ações do documento').first;
-    expect(t.getRect(pontinhos).right, lessThan(400));
+    expect(find.text('Nenhum documento recebido da SEFAZ.'), findsOneWidget);
+    expect(find.text('Notas'), findsOneWidget);
+    await t.ensureVisible(pontinhos);
+    await t.pumpAndSettle();
+    expect(t.getRect(pontinhos).left, greaterThan(t.getRect(find.text('Situação')).left));
     await t.tap(pontinhos);
     await t.pumpAndSettle();
     for (final r in ['Baixar XML (ZIP)', 'Enviar por e-mail', 'Dar entrada', 'Rejeitar']) {
@@ -110,7 +117,7 @@ void main() {
         t,
         const Size(1366, 2400),
         GestaoXmlScreen(
-          buscar: (_) async => _ok(_xml),
+          buscar: _buscaXml,
           enviar: (_, c) async {
             corpo = c;
             return http.Response.bytes([80, 75], 200);
@@ -135,7 +142,7 @@ void main() {
         t,
         const Size(1366, 2400),
         GestaoXmlScreen(
-            buscar: (_) async => _ok(_xml), enviar: (_, __) async => http.Response('', 500)));
+            buscar: _buscaXml, enviar: (_, __) async => http.Response('', 500)));
 
     await t.tap(find.byType(Checkbox).first);
     await t.pumpAndSettle();
@@ -160,6 +167,7 @@ void main() {
         const Size(1900, 2400),
         GestaoXmlScreen(
           buscar: (url) async {
+            if (url.contains('captura-dfe')) return _ok({'itens': [], 'temMais': false});
             urls.add(url);
             return _ok(entrada);
           },

@@ -77,7 +77,7 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
   String? _tipo;
   DateTimeRange? _periodo;
   bool _somenteSemXml = false;
-  bool _recebidas = false;
+  Set<String> _fontes = {'sistema', 'sefaz'};
   int _versaoRecebidas = 0;
   int _pagina = 0;
   final _busca = TextEditingController();
@@ -279,7 +279,7 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
       final corpo = jsonDecode(utf8.decode(r.bodyBytes)) as _Json;
       if (!mounted) return;
       setState(() {
-        _recebidas = true;
+        _fontes = {..._fontes, 'sefaz'};
         _versaoRecebidas++;
       });
       await showDialog<void>(
@@ -440,29 +440,34 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
                       '$_erro A lista abaixo é a carregada antes.'),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: SegmentedButton<bool>(
+                  child: SegmentedButton<String>(
                     segments: const [
-                      ButtonSegment(value: false, label: Text('NF-e do sistema')),
-                      ButtonSegment(value: true, label: Text('Recebidas da SEFAZ')),
+                      ButtonSegment(value: 'sistema', label: Text('NF-e do sistema')),
+                      ButtonSegment(value: 'sefaz', label: Text('Recebidas da SEFAZ')),
                     ],
-                    selected: {_recebidas},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (v) => setState(() => _recebidas = v.first),
+                    multiSelectionEnabled: true,
+                    selected: _fontes,
+                    onSelectionChanged: (v) => setState(() => _fontes = v),
                   ),
                 ),
                 _filtros(largura),
-                if (!_recebidas) _contadores(largura),
-                if (!_recebidas)
-                  _notas()
-                else
-                  _cartao(RecebidasSefaz(
-                    key: ValueKey(_versaoRecebidas),
-                    url: _url,
-                    buscar: widget.buscar ?? TenantContext.get,
-                    enviar: _post,
-                    salvar: _salvarZip,
-                    parceiroId: _clienteId,
-                  )),
+                if (_fontes.contains('sistema')) ...[
+                  _contadores(largura),
+                  _notas(),
+                ],
+                if (_fontes.contains('sefaz'))
+                  _cartao(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const Text('Recebidas da SEFAZ', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    RecebidasSefaz(
+                      key: ValueKey(_versaoRecebidas),
+                      url: _url,
+                      buscar: widget.buscar ?? TenantContext.get,
+                      enviar: _post,
+                      salvar: _salvarZip,
+                      parceiroId: _clienteId,
+                    ),
+                  ])),
               ],
             ),
           ),
@@ -696,7 +701,7 @@ class _GestaoXmlScreenState extends State<GestaoXmlScreen> {
       // Mudar página ou filtro recria a grid: nada escondido continua selecionado.
       key: ValueKey('$_pagina-$_filtrosDaTela'),
       encolher: true,
-      menuNoInicio: true,
+      menuCompleto: true,
       textoVazio: 'Nenhuma NF-e.',
       itens: [
         for (final n in itens)
