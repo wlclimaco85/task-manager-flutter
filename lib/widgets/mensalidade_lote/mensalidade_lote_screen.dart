@@ -14,17 +14,17 @@ import 'mensalidade_job_opcoes.dart';
 /// Mensalidades de uma referência: gerar, ajustar o valor do mês, ignorar e faturar em lote.
 /// Exclusiva de usuários da empresa (o backend recusa quem é vinculado a um parceiro).
 class MensalidadeLoteScreen extends StatefulWidget {
-  const MensalidadeLoteScreen({super.key, this.buscar, this.enviar, this.faturar});
+  const MensalidadeLoteScreen({super.key, this.buscar, this.enviar, this.faturar, this.embutida = false});
 
   final Future<http.Response> Function(String url)? buscar;
   final Future<http.Response> Function(String metodo, String url, Map<String, dynamic> corpo)? enviar;
   final Future<void> Function(BuildContext context, List<int> ids, int mes, int ano)? faturar;
 
+  /// Dentro de uma aba de Mensalidades: sem barra propria.
+  final bool embutida;
+
   /// Quem é vinculado a um parceiro não fatura mensalidade.
   static bool get disponivel => !TenantContext.hasParceiro;
-
-  static Future<void> abrir(BuildContext context) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => const MensalidadeLoteScreen()));
 
   @override
   State<MensalidadeLoteScreen> createState() => _MensalidadeLoteScreenState();
@@ -170,7 +170,7 @@ class _MensalidadeLoteScreenState extends State<MensalidadeLoteScreen> {
         .where((i) => _marcados.contains(_id(i)))
         .fold<double>(0, (soma, i) => soma + _valor(i));
     return Scaffold(
-      appBar: AppBar(
+      appBar: widget.embutida ? null : AppBar(
         title: const Text('Faturar mensalidades'),
         backgroundColor: GridColors.primary,
         foregroundColor: Colors.white,
@@ -210,6 +210,12 @@ class _MensalidadeLoteScreenState extends State<MensalidadeLoteScreen> {
               icon: const Icon(Icons.playlist_add),
               label: const Text('Gerar lista'),
             ),
+            if (widget.embutida)
+              IconButton(
+                tooltip: 'Opções do job do dia 1',
+                icon: const Icon(Icons.settings),
+                onPressed: () => showMensalidadeJobOpcoes(context),
+              ),
           ]),
         ),
         if (_semValor > 0 || _semStatus > 0)

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../widgets/generic_grid_windows_screen.dart' show SecurityCheck;
+import '../../widgets/mensalidade_lote/mensalidade_abas.dart';
+import '../../widgets/mensalidade_lote/mensalidade_lote_screen.dart';
 import 'conta_receber_grid_screen.dart';
 
 /// Fix card #453: a tela "Mensalidades" apontava para o dominio errado
@@ -18,7 +20,7 @@ class WebMensalidadeGridScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return WebContaReceberGridScreen(
+    final titulos = WebContaReceberGridScreen(
       hasPermission: hasPermission,
       categoriaFinanceiraIdFixa: categoriaFinanceiraMensalidade,
       // Fix card #470: rótulo "Conta Receber" era exibido mesmo dentro da
@@ -27,5 +29,7 @@ class WebMensalidadeGridScreen extends StatelessWidget {
       // cabeçalho ao entrar pelo menu Mensalidades.
       tituloOverride: 'Mensalidades',
     );
+    // Quem e' vinculado a um parceiro ve so' os proprios titulos.
+    return MensalidadeLoteScreen.disponivel ? MensalidadeAbas(titulos: titulos) : titulos;
   }
 }
