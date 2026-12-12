@@ -25,6 +25,7 @@ import 'email_verification_screeen.dart';
 import 'solicitacao_acesso_screen.dart';
 import 'trial_request_dialog.dart';
 import 'login_modulos_publicos.dart';
+import 'login_videos_strip.dart';
 
 const String _playStoreUrl =
     'https://play.google.com/store/apps/details?id=com.appacademia.taskmanager';
@@ -1261,6 +1262,10 @@ class _SystemModulesShowcase extends StatelessWidget {
       children: [
         // 1. Box de Módulos Contratados e Pacote Completo no Topo com Borda de Destaque
         _PricingBanner(),
+
+        const SizedBox(height: 6),
+
+        const LoginVideosStrip(),
 
         const SizedBox(height: 6),
 
