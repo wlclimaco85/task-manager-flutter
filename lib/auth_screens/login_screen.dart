@@ -1265,7 +1265,7 @@ class _SystemModulesShowcase extends StatelessWidget {
 
         const SizedBox(height: 6),
 
-        const LoginVideosStrip(),
+        LoginVideosStrip(width: width),
 
         const SizedBox(height: 6),
 
