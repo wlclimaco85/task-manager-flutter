@@ -100,6 +100,21 @@ void main() {
       expect(campos.destinatarioNome, 'Comprador Real');
     });
 
+    test('windows: MASTER (sem sessao) cria saida na tela sem chave: nao inverte parceiro e destinatario', () {
+      final campos = windows_nfe.nfeDetailParceirosSaida(
+        item: {
+          'chave': '',
+          'parceiro': {'id': 5, 'nome': 'Parceiro Escolhido'},
+          'destinatario': {'id': 7, 'nome': 'Destinatario Escolhido'},
+        },
+      );
+
+      expect(campos.parceiroId, '5');
+      expect(campos.parceiroNome, 'Parceiro Escolhido');
+      expect(campos.destinatarioId, '7');
+      expect(campos.destinatarioNome, 'Destinatario Escolhido');
+    });
+
     testWidgets('campo tipo de pagamento renderiza sem overflow',
         (tester) async {
       await tester.pumpWidget(
