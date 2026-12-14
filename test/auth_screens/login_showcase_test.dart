@@ -28,9 +28,9 @@ void main() {
 
     // Módulos inclusos (Imagem 2)
     expect(find.text('Já vem no sistema'), findsOneWidget);
-    expect(find.text('Chat com o escritório'), findsOneWidget);
-    expect(find.text('GED e documentos'), findsOneWidget);
-    expect(find.text('Calendário financeiro'), findsOneWidget);
+    expect(find.text('Chat com o escritório'), findsWidgets);
+    expect(find.text('GED e documentos'), findsWidgets);
+    expect(find.text('Calendário financeiro'), findsWidgets);
 
     // Banner de preços (Imagem 2)
     expect(find.text('Módulo contratado'), findsOneWidget);

@@ -26,6 +26,7 @@ import 'solicitacao_acesso_screen.dart';
 import 'trial_request_dialog.dart';
 import 'login_modulos_publicos.dart';
 import 'login_videos_strip.dart';
+import 'login_landing_sections.dart';
 
 const String _playStoreUrl =
     'https://play.google.com/store/apps/details?id=com.appacademia.taskmanager';
@@ -67,7 +68,33 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  // Pagina rolavel: ancora dos videos e rolagem ate a barra de login (fixa no topo).
+  final _scroll = ScrollController();
+  final _videosKey = GlobalKey();
+
+  Future<void> _rolarAosVideos() async {
+    final ctx = _videosKey.currentContext;
+    if (ctx == null) return;
+    await Scrollable.ensureVisible(ctx,
+        duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
+  }
+
+  void _rolarAoTopo() {
+    if (!_scroll.hasClients) return;
+    _scroll.animateTo(0,
+        duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
+  }
+
+  void _abrirTeste() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const TrialRequestDialog(),
+    );
   }
 
   Future<void> _carregarNoticias() async {
@@ -417,6 +444,137 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Widget _paginaEmSecoes({required bool isDesktop, required Color fundo}) {
+    final compact = !isDesktop;
+    final palette = LoginLandingPalette(
+      fundo: fundo,
+      fundoAlt: Color.alphaBlend(Colors.black26, fundo),
+      destaque: GridColors.primary,
+    );
+    const incluidos = _SystemModulesShowcase._includedModules;
+    final porQueEscolher = LoginPorQueEscolher(
+      palette: palette,
+      compact: compact,
+      titulo: 'Por que escolher o portal',
+      argumentos: const [
+        LoginArgumento(Icons.hub_outlined, 'Tudo em um só lugar',
+            'Chat, chamados, GED, extratos e financeiro essencial já vêm no sistema.'),
+        LoginArgumento(Icons.devices_outlined, 'Onde você estiver',
+            'Use pelo navegador, no Windows ou no app Android.'),
+        LoginArgumento(Icons.payments_outlined, 'Pague só pelo que usar',
+            'R\$ 99,90 por módulo contratado ou R\$ 199,90 no pacote completo.'),
+        LoginArgumento(Icons.rocket_launch_outlined, '30 dias grátis',
+            'Experimente nossos pacotes por 30 dias, sem custo.'),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (compact)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: _MobileLoginCard(
+              formKey: _formKey,
+              emailController: _emailController,
+              passwordController: _passwordController,
+              obscurePassword: _obscurePassword,
+              loginInProgress: _loginInProgress,
+              onTogglePassword: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
+              onLogin: _login,
+            ),
+          ),
+        LoginHero(
+          palette: palette,
+          compact: compact,
+          eyebrow: 'Portal do cliente',
+          titulo: 'Portal do escritório para clientes',
+          subtitulo:
+              'Chat por setor, chamados, documentos, extratos e financeiro em um só lugar: no navegador, no Windows e no celular.',
+          rotuloPrimaria: 'Experimente 30 dias grátis',
+          onPrimaria: _abrirTeste,
+          rotuloSecundaria: 'Ver o sistema',
+          onSecundaria: _rolarAosVideos,
+          painelItens: [
+            for (final m in incluidos.take(6)) LoginPainelItem(m.icon, m.title),
+          ],
+        ),
+        LoginNumerosFaixa(
+          palette: palette,
+          compact: compact,
+          itens: [
+            LoginNumero('${incluidos.length}', 'módulos já inclusos'),
+            if (_modulos.isNotEmpty)
+              LoginNumero('${_modulos.length}', 'módulos opcionais'),
+            const LoginNumero('3', 'plataformas: Web, Windows e Android'),
+            const LoginNumero('30 dias', 'para experimentar grátis'),
+          ],
+        ),
+        LoginSecao(
+          fundo: palette.fundo,
+          compact: compact,
+          child: _SystemModulesShowcase(
+            modulos: _modulos,
+            mostrarPrecoEVideos: false,
+          ),
+        ),
+        LoginSecao(
+          fundo: palette.fundoAlt,
+          compact: compact,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: _PricingBanner(),
+            ),
+          ),
+        ),
+        LoginSecao(
+          key: _videosKey,
+          fundo: palette.fundo,
+          compact: compact,
+          child: const LoginVideosStrip(),
+        ),
+        LoginSecao(
+          fundo: palette.fundoAlt,
+          compact: compact,
+          child: compact
+              ? porQueEscolher
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: porQueEscolher),
+                    const SizedBox(width: 24),
+                    SizedBox(
+                      width: 360,
+                      child: _FlashNewsSidebar(
+                        loading: _loadingNoticias,
+                        noticias: _noticias,
+                        onSelectNews: _openNewsDetail,
+                        stretchToFillHeight: false,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+        LoginChamadaFinal(
+          palette: LoginLandingPalette(
+            fundo: palette.fundo,
+            fundoAlt: palette.fundo,
+            destaque: palette.destaque,
+          ),
+          compact: compact,
+          titulo: 'Comece agora',
+          subtitulo:
+              'Experimente nossos pacotes por 30 dias grátis ou entre com a sua conta.',
+          rotuloPrimaria: 'Experimentar grátis',
+          onPrimaria: _abrirTeste,
+          onEntrar: _rolarAoTopo,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const darkGreenBg = Color(0xFF074828);
@@ -452,92 +610,16 @@ class _LoginScreenState extends State<LoginScreen> {
                 onLogin: _login,
               ),
 
-            // Main Content Area with Green Background
-            //
-            // Pedido do usuario (2026-09-11): a area precisa ocupar a altura
-            // disponivel da tela SEM scroll, com os card-boxes aumentando/
-            // diminuindo conforme a resolucao, e o painel de Flash News
-            // preenchendo ate embaixo (sem sobra de fundo verde vazio).
-            //
-            // Desktop/Web: o conteudo e' montado no seu tamanho "natural"
-            // numa largura de referencia fixa (1400, a mesma que ja era o
-            // maxWidth anterior) com altura livre -- FittedBox entao escala
-            // esse conjunto inteiro (cards, fontes, paineis) pra caber
-            // exatamente na altura/largura disponiveis, sem cortar nem
-            // precisar de scroll. IntrinsicHeight + stretch fazem o painel
-            // de Flash News esticar ate a mesma altura da vitrine de
-            // modulos, em vez de parar curto no meio da tela.
+            // Pagina de login em secoes (hero, numeros, modulos, preco, videos,
+            // por que escolher, chamada final). Pedido do usuario (2026-12-14):
+            // juntar as 2 referencias de landing com a vitrine atual e um local
+            // para os videos. A barra de login (desktop) continua fixa acima da
+            // area rolavel; no mobile o card de login abre a pagina. O FittedBox
+            // de 1400px foi removido: cada secao tem altura natural.
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Center(
-                  child: isDesktop
-                      ? FittedBox(
-                          fit: BoxFit.contain,
-                          child: SizedBox(
-                            width: 1400,
-                            child: IntrinsicHeight(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  // Left/Center: System Modules (Included, Pricing, Optional)
-                                  // Largura conhecida em tempo de build:
-                                  // 1400 (canvas) - 16 (gap) - 360 (flash
-                                  // news) = 1024 -- unico filho flexivel do
-                                  // Row, entao ocupa 100% do espaco restante
-                                  // independente do valor de `flex`.
-                                  Expanded(
-                                    flex: 7,
-                                    child: _SystemModulesShowcase(
-                                        width: 1400.0 - 16 - 360, modulos: _modulos),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  // Right Side: Flash News List (Image 3 style)
-                                  SizedBox(
-                                    width: 360,
-                                    child: _FlashNewsSidebar(
-                                      loading: _loadingNoticias,
-                                      noticias: _noticias,
-                                      onSelectNews: _openNewsDetail,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        )
-                      // Mobile/janela estreita: mantem scroll vertical normal
-                      // (tela mais estreita nao tem o mesmo problema de sobra
-                      // de espaco lateral relatado pelo usuario).
-                      //
-                      // Pedido do usuario (2026-09-11): mobile precisa ser
-                      // DIFERENTE do web -- login como card (nao no header),
-                      // com os cards do que tem no app logo abaixo do card
-                      // de login, e SEM o box de Flash News ("o box de
-                      // noticias nao precisa" no mobile).
-                      : SingleChildScrollView(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1400),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _MobileLoginCard(
-                                  formKey: _formKey,
-                                  emailController: _emailController,
-                                  passwordController: _passwordController,
-                                  obscurePassword: _obscurePassword,
-                                  loginInProgress: _loginInProgress,
-                                  onTogglePassword: () => setState(
-                                      () => _obscurePassword = !_obscurePassword),
-                                  onLogin: _login,
-                                ),
-                                const SizedBox(height: 20),
-                                _SystemModulesShowcase(modulos: _modulos),
-                              ],
-                            ),
-                          ),
-                        ),
-                ),
+              child: SingleChildScrollView(
+                controller: _scroll,
+                child: _paginaEmSecoes(isDesktop: isDesktop, fundo: darkGreenBg),
               ),
             ),
 
@@ -687,7 +769,7 @@ class _TopHorizontalLoginBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final isCompact = screenWidth < 980;
+    final isCompact = screenWidth < 1180;
 
     return Container(
       width: double.infinity,
@@ -1252,7 +1334,11 @@ class _SystemModulesShowcase extends StatelessWidget {
 
   final List<ModuloPublico> modulos;
 
-  const _SystemModulesShowcase({this.width, required this.modulos});
+  /// Na pagina em secoes o preco e os videos ganham secoes proprias.
+  final bool mostrarPrecoEVideos;
+
+  const _SystemModulesShowcase(
+      {this.width, required this.modulos, this.mostrarPrecoEVideos = true});
 
   @override
   Widget build(BuildContext context) {
@@ -1260,14 +1346,16 @@ class _SystemModulesShowcase extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 1. Box de Módulos Contratados e Pacote Completo no Topo com Borda de Destaque
-        _PricingBanner(),
+        if (mostrarPrecoEVideos) ...[
+          // 1. Box de Módulos Contratados e Pacote Completo no Topo com Borda de Destaque
+          _PricingBanner(),
 
-        const SizedBox(height: 6),
+          const SizedBox(height: 6),
 
-        LoginVideosStrip(width: width),
+          LoginVideosStrip(width: width),
 
-        const SizedBox(height: 6),
+          const SizedBox(height: 6),
+        ],
 
         // 2. Seção: Já vem no sistema
         const Text(
