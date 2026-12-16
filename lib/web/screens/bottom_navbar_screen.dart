@@ -1,5 +1,6 @@
 import '../../widgets/pecuaria_screen.dart';
 import '../../widgets/pecuaria/confinamento_screen.dart';
+import '../../widgets/pecuaria/leite_screen.dart';
 import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -712,7 +713,7 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
       const RescisaoFeriasScreen(), // 234: Rescisão e Férias
       const PecuariaScreen.rebanho(), // 235: Rebanho
       const ConfinamentoScreen(), // 236: Confinamento
-      const PecuariaScreen.leite(), // 237: Pecuária Leiteira
+      const LeiteScreen(), // 237: Pecuária Leiteira
     ];
   }
 

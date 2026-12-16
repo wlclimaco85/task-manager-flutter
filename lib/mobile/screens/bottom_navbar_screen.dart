@@ -1,5 +1,6 @@
 import '../../widgets/pecuaria_screen.dart';
 import '../../widgets/pecuaria/confinamento_screen.dart';
+import '../../widgets/pecuaria/leite_screen.dart';
 import '../../widgets/parceiro_selecao_dialog.dart';
 import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
 import '../../widgets/painel_fiscal/painel_fiscal_screen.dart';
@@ -2505,7 +2506,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Confinamento')), body: const SafeArea(child: ConfinamentoScreen()))));
         break;
       case 'Pecuária Leiteira':
-        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Pecuária Leiteira')), body: const SafeArea(child: PecuariaScreen.leite()))));
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Pecuária Leiteira')), body: const SafeArea(child: LeiteScreen()))));
         break;
       case 'Rebanho':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Rebanho')), body: const SafeArea(child: PecuariaScreen.rebanho()))));
