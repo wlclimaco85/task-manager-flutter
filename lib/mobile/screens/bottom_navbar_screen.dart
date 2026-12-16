@@ -1,3 +1,4 @@
+import '../../widgets/pecuaria_rebanho_screen.dart';
 import '../../widgets/parceiro_selecao_dialog.dart';
 import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
 import '../../widgets/painel_fiscal/painel_fiscal_screen.dart';
@@ -375,6 +376,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Relatórios Personalizados': (menuId: 'relatorios_personalizados', appScreen: null),
     'Construtor de Relatórios': (menuId: 'construtor_relatorios', appScreen: null),
     'Planilhas': (menuId: 'planilhas', appScreen: null),
+    'Rebanho': (menuId: 'pecuaria_rebanho', appScreen: null),
     'Construtor de Planilhas': (menuId: 'construtor_planilhas', appScreen: null),
     'Itens publicados': (menuId: 'itens_publicados', appScreen: null),
     'Sessões': (menuId: 'sessoes', appScreen: null),
@@ -2496,6 +2498,9 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
       case "Itens publicados":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const MobileItensPublicadosScreen()));
         break;
+      case 'Rebanho':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Rebanho')), body: const SafeArea(child: PecuariaRebanhoScreen()))));
+        break;
       case "Planilhas":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const MobilePlanilhaScreen()));
         break;
@@ -2970,6 +2975,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
           _MoreMenuAction(Icons.extension, 'Módulo Java'),
           _MoreMenuAction(Icons.menu_book, 'Dicionário de Dados'),
           _MoreMenuAction(Icons.grid_on, 'Planilhas'),
+          _MoreMenuAction(Icons.pets, 'Rebanho'),
           _MoreMenuAction(Icons.grid_view, 'Construtor de Planilhas'),
           _MoreMenuAction(Icons.star_outline, 'Itens publicados'),
           _MoreMenuAction(Icons.dashboard_customize, 'Construtor de Telas'),

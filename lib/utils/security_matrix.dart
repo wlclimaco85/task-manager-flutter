@@ -1115,6 +1115,13 @@ class ModuloAccess {
   };
 
   static bool isMenuItemAllowed(String menuItemId) {
+    // Modulos pagos (Confinamento / Pecuaria Leiteira): sem contratacao nao aparece,
+    // mesmo que o usuario nao tenha nenhum modulo configurado.
+    if (menuItemId == 'pecuaria_rebanho') {
+      return AuthUtility.userInfo?.login?.tipoLogin == LoginEnum.MASTER ||
+          isModuloContratado('Confinamento') ||
+          isModuloContratado('Pecuária Leiteira');
+    }
     if (!_loaded) return true;
     if (_menuFinanceiroBasicoGratuito.contains(menuItemId)) return true;
     final modulo = _menuItemToModulo[menuItemId];

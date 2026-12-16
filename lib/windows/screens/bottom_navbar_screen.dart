@@ -1,3 +1,4 @@
+import '../../widgets/pecuaria_rebanho_screen.dart';
 import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -683,6 +684,7 @@ class _WindowsBottomNavBarScreenState extends State<WindowsBottomNavBarScreen> {
       const AvisosExternosScreen(), // 232: Avisos para sistemas
       const SpedFiscalScreen(), // 233: SPED Fiscal
       const RescisaoFeriasScreen(), // 234: Rescisão e Férias
+      const PecuariaRebanhoScreen(), // 235: Rebanho
       ];
 
   String get userName {

@@ -1166,6 +1166,18 @@ class MenuConfig {
             screenIndex: 182),
       ],
     ),
+    MenuGroup(
+      id: 'pecuaria',
+      label: 'Pecuária',
+      icon: FontAwesomeIcons.cow,
+      items: [
+        MenuItem(
+            id: 'pecuaria_rebanho',
+            label: 'Rebanho',
+            icon: FontAwesomeIcons.cow,
+            screenIndex: 235),
+      ],
+    ),
   ];
 
   static const List<MenuItem> loose = [

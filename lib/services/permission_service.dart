@@ -172,6 +172,7 @@ class PermissionService {
     'construtor_dashboards': 'construtor_dashboards',
     'relatorios_personalizados': 'relatorios_personalizados',
     'planilhas': 'planilhas',
+    'pecuaria_rebanho': 'pecuaria_rebanho',
     'construtor_planilhas': 'construtor_planilhas',
     'construtor_relatorios': 'construtor_relatorios',
 
