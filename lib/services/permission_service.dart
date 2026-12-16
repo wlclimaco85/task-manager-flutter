@@ -173,6 +173,8 @@ class PermissionService {
     'relatorios_personalizados': 'relatorios_personalizados',
     'planilhas': 'planilhas',
     'pecuaria_rebanho': 'pecuaria_rebanho',
+    'pecuaria_confinamento': 'pecuaria_confinamento',
+    'pecuaria_leite': 'pecuaria_leite',
     'construtor_planilhas': 'construtor_planilhas',
     'construtor_relatorios': 'construtor_relatorios',
 
