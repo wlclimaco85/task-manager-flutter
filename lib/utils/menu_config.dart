@@ -1167,6 +1167,18 @@ class MenuConfig {
       ],
     ),
     MenuGroup(
+      id: 'juridico',
+      label: 'Jurídico',
+      icon: FontAwesomeIcons.scaleBalanced,
+      items: [
+        MenuItem(
+            id: 'jur_radar',
+            label: 'Radar',
+            icon: FontAwesomeIcons.satelliteDish,
+            screenIndex: 238),
+      ],
+    ),
+    MenuGroup(
       id: 'pecuaria',
       label: 'Pecuária',
       icon: FontAwesomeIcons.cow,
