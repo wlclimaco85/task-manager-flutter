@@ -1173,7 +1173,7 @@ class MenuConfig {
       items: [
         MenuItem(
             id: 'jur_radar',
-            label: 'Radar',
+            label: 'Radar Jurídico',
             icon: FontAwesomeIcons.satelliteDish,
             screenIndex: 238),
       ],

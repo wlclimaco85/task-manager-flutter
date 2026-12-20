@@ -380,7 +380,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Construtor de Relatórios': (menuId: 'construtor_relatorios', appScreen: null),
     'Planilhas': (menuId: 'planilhas', appScreen: null),
     'Rebanho': (menuId: 'pecuaria_rebanho', appScreen: null),
-    'Radar': (menuId: 'jur_radar', appScreen: AppScreen.jurRadar),
+    'Radar Jurídico': (menuId: 'jur_radar', appScreen: AppScreen.jurRadar),
     'Confinamento': (menuId: 'pecuaria_confinamento', appScreen: null),
     'Pecuária Leiteira': (menuId: 'pecuaria_leite', appScreen: null),
     'Construtor de Planilhas': (menuId: 'construtor_planilhas', appScreen: null),
@@ -2511,8 +2511,8 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
       case 'Pecuária Leiteira':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Pecuária Leiteira')), body: const SafeArea(child: LeiteScreen()))));
         break;
-      case 'Radar':
-        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Radar')), body: const SafeArea(child: JurRadarScreen()))));
+      case 'Radar Jurídico':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Radar Jurídico')), body: const SafeArea(child: JurRadarScreen()))));
         break;
       case 'Rebanho':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Rebanho')), body: const SafeArea(child: PecuariaScreen.rebanho()))));
