@@ -1176,6 +1176,31 @@ class MenuConfig {
             label: 'Radar Jurídico',
             icon: FontAwesomeIcons.satelliteDish,
             screenIndex: 238),
+        MenuItem(
+            id: 'jur_processos',
+            label: 'Processos',
+            icon: FontAwesomeIcons.gavel,
+            screenIndex: 239),
+        MenuItem(
+            id: 'jur_prazos',
+            label: 'Prazos',
+            icon: FontAwesomeIcons.calendarCheck,
+            screenIndex: 240),
+        MenuItem(
+            id: 'jur_clientes',
+            label: 'Clientes do Escritório',
+            icon: FontAwesomeIcons.userTie,
+            screenIndex: 241),
+        MenuItem(
+            id: 'jur_tarefas',
+            label: 'Tarefas',
+            icon: FontAwesomeIcons.listCheck,
+            screenIndex: 242),
+        MenuItem(
+            id: 'jur_calendario',
+            label: 'Calendário Forense',
+            icon: FontAwesomeIcons.calendarDays,
+            screenIndex: 243),
       ],
     ),
     MenuGroup(

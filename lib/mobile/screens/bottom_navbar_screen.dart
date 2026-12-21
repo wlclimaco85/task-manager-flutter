@@ -1,5 +1,10 @@
 import '../../widgets/pecuaria_screen.dart';
 import '../../widgets/juridico/jur_radar_screen.dart';
+import '../../widgets/juridico/jur_processos_screen.dart';
+import '../../widgets/juridico/jur_prazos_screen.dart';
+import '../../widgets/juridico/jur_clientes_screen.dart';
+import '../../widgets/juridico/jur_tarefas_screen.dart';
+import '../../widgets/juridico/jur_calendario_screen.dart';
 import '../../widgets/pecuaria/confinamento_screen.dart';
 import '../../widgets/pecuaria/leite_screen.dart';
 import '../../widgets/parceiro_selecao_dialog.dart';
@@ -381,6 +386,11 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Planilhas': (menuId: 'planilhas', appScreen: null),
     'Rebanho': (menuId: 'pecuaria_rebanho', appScreen: null),
     'Radar Jurídico': (menuId: 'jur_radar', appScreen: AppScreen.jurRadar),
+    'Processos': (menuId: 'jur_processos', appScreen: AppScreen.jurProcessos),
+    'Prazos': (menuId: 'jur_prazos', appScreen: AppScreen.jurPrazos),
+    'Clientes do Escritório': (menuId: 'jur_clientes', appScreen: AppScreen.jurClientes),
+    'Tarefas': (menuId: 'jur_tarefas', appScreen: AppScreen.jurTarefas),
+    'Calendário Forense': (menuId: 'jur_calendario', appScreen: AppScreen.jurCalendario),
     'Confinamento': (menuId: 'pecuaria_confinamento', appScreen: null),
     'Pecuária Leiteira': (menuId: 'pecuaria_leite', appScreen: null),
     'Construtor de Planilhas': (menuId: 'construtor_planilhas', appScreen: null),
@@ -451,6 +461,11 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'transporte_mdfe': 'Transporte',
     'transporte_cte': 'Transporte',
     'jur_radar': 'Advocacia',
+    'jur_processos': 'Advocacia',
+    'jur_prazos': 'Advocacia',
+    'jur_clientes': 'Advocacia',
+    'jur_tarefas': 'Advocacia',
+    'jur_calendario': 'Advocacia',
     'nfe_serie': 'Notas Fiscais',
     'nfe_finalidade': 'Notas Fiscais',
     'nfe_tipo_operacao': 'Notas Fiscais',
@@ -2510,6 +2525,21 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         break;
       case 'Pecuária Leiteira':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Pecuária Leiteira')), body: const SafeArea(child: LeiteScreen()))));
+        break;
+      case 'Processos':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Processos')), body: const SafeArea(child: JurProcessosScreen()))));
+        break;
+      case 'Prazos':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Prazos')), body: const SafeArea(child: JurPrazosScreen()))));
+        break;
+      case 'Clientes do Escritório':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Clientes do Escritório')), body: const SafeArea(child: JurClientesScreen()))));
+        break;
+      case 'Tarefas':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Tarefas')), body: const SafeArea(child: JurTarefasScreen()))));
+        break;
+      case 'Calendário Forense':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Calendário Forense')), body: const SafeArea(child: JurCalendarioScreen()))));
         break;
       case 'Radar Jurídico':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Radar Jurídico')), body: const SafeArea(child: JurRadarScreen()))));

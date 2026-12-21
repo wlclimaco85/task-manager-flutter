@@ -1,90 +1,122 @@
 import 'package:flutter/material.dart';
 
-/// Radar do modulo Advocacia (Fase 0: esqueleto). Mesma tela em Web, Windows e
-/// Mobile, em coluna unica. So usa cores do tema do app. Os dados chegam nas
-/// proximas fases; por ora mostra os blocos da primeira dobra com estado vazio.
-class JurRadarScreen extends StatelessWidget {
-  const JurRadarScreen({super.key});
+import '../../services/juridico_service.dart';
+import '../../utils/app_logger.dart';
+import 'jur_kit.dart';
+
+/// Radar do modulo Advocacia: painel do dia (prazos, andamentos novos e
+/// tarefas) ordenado por urgencia. Mesma tela em Web, Windows e Mobile.
+class JurRadarScreen extends StatefulWidget {
+  final JuridicoService? servico;
+  const JurRadarScreen({super.key, this.servico});
 
   @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    return ListView(
-      key: const Key('jur_radar_lista'),
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text('Radar', style: tema.textTheme.headlineSmall),
-        const SizedBox(height: 4),
-        Text('Painel do dia do escritório', style: tema.textTheme.bodyMedium),
-        const SizedBox(height: 16),
-        const _BlocoRadar(
-          chave: 'jur_radar_proximo_prazo',
-          icone: Icons.event_available,
-          titulo: 'Próximo prazo',
-          vazio: 'Nenhum prazo cadastrado.',
-        ),
-        const _BlocoRadar(
-          chave: 'jur_radar_audiencia_hoje',
-          icone: Icons.gavel,
-          titulo: 'Audiência de hoje',
-          vazio: 'Nenhuma audiência hoje.',
-        ),
-        const _BlocoRadar(
-          chave: 'jur_radar_processos',
-          icone: Icons.folder_open,
-          titulo: 'Processos ativos',
-          vazio: 'Nenhum processo cadastrado.',
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Módulo em implantação: prazos, processos e agenda serão liberados em etapas.',
-          style: tema.textTheme.bodySmall,
-        ),
-      ],
-    );
-  }
+  State<JurRadarScreen> createState() => _JurRadarScreenState();
 }
 
-class _BlocoRadar extends StatelessWidget {
-  final String chave;
-  final IconData icone;
-  final String titulo;
-  final String vazio;
-  const _BlocoRadar({
-    required this.chave,
-    required this.icone,
-    required this.titulo,
-    required this.vazio,
-  });
+class _JurRadarScreenState extends State<JurRadarScreen> {
+  late final JuridicoService _s = widget.servico ?? JuridicoService();
+  Map<String, dynamic> _radar = {};
+  bool _carregando = true;
+  String? _erro;
+  String _de = 'eu';
+
+  @override
+  void initState() {
+    super.initState();
+    _carregar();
+  }
+
+  Future<void> _carregar() async {
+    setState(() {
+      _carregando = true;
+      _erro = null;
+    });
+    try {
+      _radar = await _s.obter('radar', {'de': _de});
+    } catch (e, pilha) {
+      AppLogger.i.warn('Juridico: radar: $e\n$pilha');
+      _erro = jurErro(e);
+    }
+    if (mounted) setState(() => _carregando = false);
+  }
+
+  Future<void> _acao(Map<String, dynamic> item, String acao) async {
+    final id = '${item['id']}'.split(':').last;
+    final ok = await jurTentar(context, 'radar $acao', () async {
+      switch (acao) {
+        case 'cumprir':
+          await _s.agir('prazos/$id/cumprir');
+        case 'concluir':
+          await _s.agir('tarefas/$id/situacao', {'situacao': 'concluida'});
+        case 'marcar_vista':
+          await _s.agir('processos/${item['processo_id']}/movimentacoes/$id/vista');
+      }
+    });
+    if (ok) _carregar();
+  }
+
+  Color _cor(BuildContext c, String? nivel) {
+    final cs = Theme.of(c).colorScheme;
+    return switch (nivel) {
+      'critica' => cs.error,
+      'alta' => cs.tertiary,
+      'media' => cs.primary,
+      _ => cs.outline,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    return Card(
-      key: Key(chave),
-      margin: const EdgeInsets.only(bottom: 12),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(icone, color: tema.colorScheme.primary),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(titulo, style: tema.textTheme.titleMedium),
-                    const SizedBox(height: 4),
-                    Text(vazio, style: tema.textTheme.bodyMedium),
-                  ],
-                ),
-              ),
-            ],
-          ),
+    final itens = (_radar['itens'] as List? ?? []).whereType<Map>().map(Map<String, dynamic>.from).toList();
+    final contagem = Map<String, dynamic>.from(_radar['contagem'] as Map? ?? {});
+    return JurLista<Map<String, dynamic>>(
+      carregando: _carregando,
+      erro: _erro,
+      itens: itens,
+      vazio: 'Nada urgente por enquanto.',
+      recarregar: _carregar,
+      topo: [
+        Text('Radar', style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'eu', label: Text('Meus')),
+            ButtonSegment(value: 'todos', label: Text('Escritorio')),
+          ],
+          selected: {_de},
+          onSelectionChanged: (s) {
+            _de = s.first;
+            _carregar();
+          },
         ),
-      ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          for (final n in ['critica', 'alta', 'media', 'baixa'])
+            Chip(label: Text('$n: ${contagem[n] ?? 0}')),
+        ]),
+        const SizedBox(height: 12),
+      ],
+      item: (i) {
+        final acoes = (i['acoes'] as List? ?? []).map((e) => '$e').toList();
+        return JurCartao(
+          key: Key('jur_radar_${i['id']}'),
+          icone: switch (i['tipo']) {
+            'prazo' => Icons.event_available,
+            'tarefa' => Icons.task_alt,
+            _ => Icons.history,
+          },
+          titulo: '${i['titulo']}',
+          subtitulo: [i['numero_cnj'], i['motivo']].where((e) => e != null && '$e'.isNotEmpty).join(' · '),
+          destaque: Icon(Icons.circle, size: 14, color: _cor(context, i['urgencia'] as String?)),
+          acoes: [
+            if (acoes.contains('cumprir')) jurAcao('Cumprir', Icons.check, () => _acao(i, 'cumprir')),
+            if (acoes.contains('concluir')) jurAcao('Concluir', Icons.check, () => _acao(i, 'concluir')),
+            if (acoes.contains('marcar_vista'))
+              jurAcao('Marcar como vista', Icons.visibility, () => _acao(i, 'marcar_vista')),
+          ],
+        );
+      },
     );
   }
 }
