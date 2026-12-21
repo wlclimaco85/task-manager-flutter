@@ -72,6 +72,8 @@ enum AppScreen {
   cnabRemessa,
   // Modulo Transporte (MDF-e): cadastros de veiculos e motoristas
   transporteVeiculos, transporteMotoristas, transporteMdfe, transporteCte,
+  // Modulo Advocacia (juridico): Radar
+  jurRadar, jurProcessos, jurPrazos, jurClientes, jurTarefas, jurCalendario,
   // Paridade Web/Windows/Mobile
   regraFiscal, cobrancaAutomatica, aprovacaoPagamentos, sistemaTest,
   rateioFinanceiro, baixaAutomatica, renegociacao, contaContabil, relatorioDpRh,
@@ -176,6 +178,12 @@ const _escritorioScreens = {
   AppScreen.transporteMotoristas: _all,
   AppScreen.transporteMdfe: _all,
   AppScreen.transporteCte: _all,
+  AppScreen.jurRadar: _all,
+  AppScreen.jurProcessos: _all,
+  AppScreen.jurPrazos: _all,
+  AppScreen.jurClientes: _all,
+  AppScreen.jurTarefas: _all,
+  AppScreen.jurCalendario: _all,
   AppScreen.regraFiscal: _all,
   AppScreen.cobrancaAutomatica: _allFinanceiro,
   AppScreen.aprovacaoPagamentos: _allFinanceiro,
@@ -430,6 +438,12 @@ class SecurityMatrix {
     AppScreen.transporteMotoristas: ['transporte_motoristas', 'transportemotoristas'],
     AppScreen.transporteMdfe: ['transporte_mdfe', 'transportemdfe'],
     AppScreen.transporteCte: ['transporte_cte', 'transportecte'],
+    AppScreen.jurRadar: ['jur_radar', 'jurradar'],
+    AppScreen.jurProcessos: ['jur_processos', 'jurprocessos'],
+    AppScreen.jurPrazos: ['jur_prazos', 'jurprazos'],
+    AppScreen.jurClientes: ['jur_clientes', 'jurclientes'],
+    AppScreen.jurTarefas: ['jur_tarefas', 'jurtarefas'],
+    AppScreen.jurCalendario: ['jur_calendario', 'jurcalendario'],
     AppScreen.regraFiscal: ['regra_fiscal', 'regrafiscal'],
     AppScreen.cobrancaAutomatica: ['cobranca_automatica', 'cobrancaautomatica'],
     AppScreen.aprovacaoPagamentos: ['aprovacao_pagamentos_web', 'aprovacao_pagamentos', 'aprovacaopagamentos', 'aprovacaopagamento'],
@@ -662,6 +676,11 @@ const Map<String, Set<AppScreen>> _moduloToScreens = {
     AppScreen.transporteVeiculos, AppScreen.transporteMotoristas,
     AppScreen.transporteMdfe, AppScreen.transporteCte,
   },
+  // Modulo licenciavel proprio (modulo_servico 'Advocacia'): so libera com a contratacao.
+  'Advocacia': {
+    AppScreen.jurRadar, AppScreen.jurProcessos, AppScreen.jurPrazos, AppScreen.jurClientes,
+    AppScreen.jurTarefas, AppScreen.jurCalendario,
+  },
   'Departamento Pessoal': {
     AppScreen.ponto, AppScreen.pontoWeb, AppScreen.solicitacaoAjustePonto,
     AppScreen.ajustePonto, AppScreen.funcionarios, AppScreen.feriados,
@@ -862,6 +881,9 @@ class ModuloAccess {
     'Transporte': [
       'Transporte',
     ],
+    'Advocacia': [
+      'Advocacia',
+    ],
     'Comercial': [
       'Comercial',
     ],
@@ -988,6 +1010,12 @@ class ModuloAccess {
     'transporte_motoristas': 'Transporte',
     'transporte_mdfe': 'Transporte',
     'transporte_cte': 'Transporte',
+    'jur_radar': 'Advocacia',
+    'jur_processos': 'Advocacia',
+    'jur_prazos': 'Advocacia',
+    'jur_clientes': 'Advocacia',
+    'jur_tarefas': 'Advocacia',
+    'jur_calendario': 'Advocacia',
     'nfe_serie': 'Notas Fiscais',
     'nfe_finalidade': 'Notas Fiscais',
     'nfe_tipo_operacao': 'Notas Fiscais',

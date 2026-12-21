@@ -1,4 +1,10 @@
 import '../../widgets/pecuaria_screen.dart';
+import '../../widgets/juridico/jur_radar_screen.dart';
+import '../../widgets/juridico/jur_processos_screen.dart';
+import '../../widgets/juridico/jur_prazos_screen.dart';
+import '../../widgets/juridico/jur_clientes_screen.dart';
+import '../../widgets/juridico/jur_tarefas_screen.dart';
+import '../../widgets/juridico/jur_calendario_screen.dart';
 import '../../widgets/pecuaria/confinamento_screen.dart';
 import '../../widgets/pecuaria/leite_screen.dart';
 import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
@@ -714,6 +720,12 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
       const PecuariaScreen.rebanho(), // 235: Rebanho
       const ConfinamentoScreen(), // 236: Confinamento
       const LeiteScreen(), // 237: Pecuária Leiteira
+      const JurRadarScreen(), // 238: Radar (Advocacia)
+      const JurProcessosScreen(), // 239: Processos (Advocacia)
+      const JurPrazosScreen(), // 240: Prazos (Advocacia)
+      const JurClientesScreen(), // 241: Clientes do escritorio (Advocacia)
+      const JurTarefasScreen(), // 242: Tarefas (Advocacia)
+      const JurCalendarioScreen(), // 243: Calendario forense (Advocacia)
     ];
   }
 

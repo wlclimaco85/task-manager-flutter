@@ -1,0 +1,94 @@
+import '../models/network_response.dart';
+import '../utils/api_links.dart';
+import '../utils/app_logger.dart';
+import 'network_caller.dart';
+
+/// Modulo Advocacia (`/api/juridico`). [parceiroId] so e informado quando o
+/// login nao tem parceiro proprio (escritorio/master escolhem o escritorio).
+class JuridicoService {
+  final NetworkCaller _rede;
+  int? parceiroId;
+
+  JuridicoService({NetworkCaller? rede}) : _rede = rede ?? NetworkCaller();
+
+  String _url(String caminho, [Map<String, dynamic> parametros = const {}]) {
+    final consulta = <String, String>{
+      if (parceiroId != null) 'parceiroId': '$parceiroId',
+      for (final p in parametros.entries)
+        if (p.value != null && '${p.value}'.isNotEmpty) p.key: '${p.value}',
+    };
+    final base = '${ApiLinks.baseUrl}/api/juridico/$caminho';
+    return consulta.isEmpty
+        ? base
+        : '$base?${Uri(queryParameters: consulta).query}';
+  }
+
+  static String falha(NetworkResponse resposta) {
+    final mensagem = resposta.errorMessage ??
+        resposta.body?['response']?['message'] ??
+        resposta.body?['message'];
+    if (mensagem != null && '$mensagem'.isNotEmpty) return '$mensagem';
+    return switch (resposta.statusCode) {
+      403 => 'Seu perfil nao tem acesso a esta parte do modulo Advocacia.',
+      404 => 'Registro nao encontrado.',
+      _ => 'Nao foi possivel concluir. Tente novamente.',
+    };
+  }
+
+  Future<dynamic> _dados(Future<NetworkResponse> chamada, String contexto) async {
+    final resposta = await chamada;
+    if (!resposta.isSuccess) {
+      AppLogger.i.warn('Juridico: $contexto falhou (${resposta.statusCode})');
+      throw Exception(falha(resposta));
+    }
+    return resposta.body?['data'];
+  }
+
+  Future<List<Map<String, dynamic>>> listar(String caminho,
+      [Map<String, dynamic> parametros = const {}]) async {
+    final dados = await _dados(
+        _rede.getRequest(_url(caminho, parametros)), 'listar $caminho');
+    return dados is List
+        ? dados.whereType<Map>().map(Map<String, dynamic>.from).toList()
+        : [];
+  }
+
+  Future<Map<String, dynamic>> obter(String caminho,
+      [Map<String, dynamic> parametros = const {}]) async {
+    final dados = await _dados(
+        _rede.getRequest(_url(caminho, parametros)), 'obter $caminho');
+    return dados is Map ? Map<String, dynamic>.from(dados) : {};
+  }
+
+  /// POST (id nulo) ou PUT. Devolve o registro gravado; lanca [Exception] com
+  /// a mensagem do servidor quando recusa.
+  Future<Map<String, dynamic>> salvar(
+      String caminho, int? id, Map<String, dynamic> corpo) async {
+    final dados = await _dados(
+        id == null
+            ? _rede.postRequest(_url(caminho), corpo)
+            : _rede.putRequest(_url('$caminho/$id'), corpo),
+        'salvar $caminho');
+    return dados is Map ? Map<String, dynamic>.from(dados) : {};
+  }
+
+  /// Acao (cumprir, adiar, vista...).
+  Future<Map<String, dynamic>> agir(String caminho,
+      [Map<String, dynamic> corpo = const {}]) async {
+    final dados =
+        await _dados(_rede.postRequest(_url(caminho), corpo), 'agir $caminho');
+    return dados is Map ? Map<String, dynamic>.from(dados) : {};
+  }
+
+  Future<void> excluir(String caminho, int id) =>
+      _dados(_rede.deleteRequest(_url('$caminho/$id')), 'excluir $caminho');
+
+  Future<void> excluirSub(String caminho) =>
+      _dados(_rede.deleteRequest(_url(caminho)), 'excluir $caminho');
+
+  Future<Map<String, dynamic>> atualizarAjustes(Map<String, dynamic> corpo) async {
+    final dados = await _dados(
+        _rede.putRequest(_url('calendarios/ajustes'), corpo), 'ajustes');
+    return dados is Map ? Map<String, dynamic>.from(dados) : {};
+  }
+}
