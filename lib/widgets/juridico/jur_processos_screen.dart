@@ -1,114 +1,26 @@
 import 'package:flutter/material.dart';
 
+import '../../customization/dynamic_grid_dynamic_screen.dart';
 import '../../services/juridico_service.dart';
 import '../../utils/app_logger.dart';
 import 'jur_kit.dart';
 import 'jur_prazos_screen.dart';
 
-/// Processos do escritorio. Toque abre o detalhe (resumo, andamentos, prazos).
-/// A secretaria ve so numero, tribunal e clientes (o servidor omite o resto).
-class JurProcessosScreen extends StatefulWidget {
+/// Processos: grid/form dinamicos padrao (dicionario `jur_processo`). Toque abre o detalhe
+/// (resumo, andamentos, prazos). A secretaria ve so numero e tribunal (o servidor omite o resto).
+class JurProcessosScreen extends StatelessWidget {
   final JuridicoService? servico;
   const JurProcessosScreen({super.key, this.servico});
 
   @override
-  State<JurProcessosScreen> createState() => _JurProcessosScreenState();
-}
-
-class _JurProcessosScreenState extends State<JurProcessosScreen> {
-  late final JuridicoService _s = widget.servico ?? JuridicoService();
-  List<Map<String, dynamic>> _itens = [];
-  bool _carregando = true;
-  String? _erro;
-  String _busca = '';
-  bool _arquivados = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _carregar();
-  }
-
-  Future<void> _carregar() async {
-    setState(() {
-      _carregando = true;
-      _erro = null;
-    });
-    try {
-      _itens = await _s.listar('processos', {'busca': _busca, 'arquivados': _arquivados});
-    } catch (e, pilha) {
-      AppLogger.i.warn('Juridico: processos: $e\n$pilha');
-      _erro = jurErro(e);
-    }
-    if (mounted) setState(() => _carregando = false);
-  }
-
-  Future<void> _novo() async {
-    final v = await jurFormulario(context, 'Novo processo', const [
-      JurCampo('numero_cnj', 'Numero CNJ (20 digitos)', obrigatorio: true),
-      JurCampo('anotacoes', 'Anotacoes', tipo: JurTipo.multilinha),
-    ]);
-    if (v == null || !mounted) return;
-    final ok = await jurTentar(context, 'criar processo', () async {
-      await _s.salvar('processos', null, v);
-    }, sucesso: 'Processo cadastrado.');
-    if (ok) _carregar();
-  }
-
-  Future<void> _abrir(Map<String, dynamic> p) async {
-    await Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => JurProcessoDetalheScreen(servico: _s, processoId: p['id'] as int)));
-    if (mounted) _carregar();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-          key: const Key('jur_novo'),
-          onPressed: _novo,
-          icon: const Icon(Icons.add),
-          label: const Text('Novo processo')),
-      body: JurLista<Map<String, dynamic>>(
-        carregando: _carregando,
-        erro: _erro,
-        itens: _itens,
-        vazio: 'Nenhum processo cadastrado.',
-        recarregar: _carregar,
-        topo: [
-          TextField(
-              key: const Key('jur_busca'),
-              decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search), labelText: 'Buscar pelo numero'),
-              onSubmitted: (t) {
-                _busca = t;
-                _carregar();
-              }),
-          SwitchListTile(
-              title: const Text('Arquivados'),
-              value: _arquivados,
-              onChanged: (v) {
-                _arquivados = v;
-                _carregar();
-              }),
-        ],
-        item: (p) {
-          final clientes = (p['clientes'] as List? ?? []).map((c) => '${c['nome']}').join(', ');
-          return JurCartao(
-            icone: Icons.gavel,
-            titulo: '${p['numero_cnj']}',
-            subtitulo: [p['tribunal']?.toString().toUpperCase(), clientes]
-                .where((e) => e != null && e.isNotEmpty)
-                .join(' · '),
-            destaque: (p['prazos_abertos'] ?? 0) == 0
-                ? null
-                : Chip(label: Text('${p['prazos_abertos']} prazo(s)')),
-            aoTocar: () => _abrir(p),
-          );
-        },
-      ),
+    final s = servico ?? JuridicoService();
+    return DynamicGridDynamicScreen(
+      key: const ValueKey('jur_processos_grid'),
+      telaNome: 'jur_processo',
+      hasPermission: (_) => true,
+      showAppBar: false,
+      detailScreenBuilder: (item) => JurProcessoDetalheScreen(servico: s, processoId: (item['id'] as num).toInt()),
     );
   }
 }
