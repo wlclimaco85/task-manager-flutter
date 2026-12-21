@@ -265,4 +265,15 @@ void main() {
 
     expect(ids, contains('rescisao_ferias'));
   });
+
+  test('catalogo de permissoes mostra as telas de Pecuaria', () {
+    final ids = RolePermissionCatalog.groups(query: 'pecu')
+        .expand((grupo) => grupo.entries)
+        .map((tela) => tela.menuItemId);
+
+    expect(
+      ids,
+      containsAll(['pecuaria_rebanho', 'pecuaria_confinamento', 'pecuaria_leite']),
+    );
+  });
 }
