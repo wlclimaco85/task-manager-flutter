@@ -265,4 +265,12 @@ void main() {
 
     expect(ids, contains('rescisao_ferias'));
   });
+
+  test('catalogo de permissoes mostra o Radar do modulo Juridico', () {
+    final radar = RolePermissionCatalog.groups()
+        .expand((grupo) => grupo.entries)
+        .firstWhere((tela) => tela.menuItemId == 'jur_radar');
+    expect(radar.label, 'Radar Jurídico');
+    expect(radar.telaNome, 'jur_radar');
+  });
 }

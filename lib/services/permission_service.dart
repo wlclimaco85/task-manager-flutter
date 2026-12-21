@@ -163,6 +163,8 @@ class PermissionService {
     'transporte_motoristas': 'transporte_motoristas',
     'transporte_mdfe': 'transporte_mdfe',
     'transporte_cte': 'transporte_cte',
+    // Modulo Advocacia (juridico).
+    'jur_radar': 'jur_radar',
     // Plataforma low-code: Modulo Java (upload de .jar). Somente MASTER (ver masterOnly nos menus).
     'modulo_java': 'modulo_java',
     'dicionario_dados': 'dicionario_dados',

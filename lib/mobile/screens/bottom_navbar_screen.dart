@@ -1,4 +1,5 @@
 import '../../widgets/pecuaria_screen.dart';
+import '../../widgets/juridico/jur_radar_screen.dart';
 import '../../widgets/pecuaria/confinamento_screen.dart';
 import '../../widgets/pecuaria/leite_screen.dart';
 import '../../widgets/parceiro_selecao_dialog.dart';
@@ -379,6 +380,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Construtor de Relatórios': (menuId: 'construtor_relatorios', appScreen: null),
     'Planilhas': (menuId: 'planilhas', appScreen: null),
     'Rebanho': (menuId: 'pecuaria_rebanho', appScreen: null),
+    'Radar Jurídico': (menuId: 'jur_radar', appScreen: AppScreen.jurRadar),
     'Confinamento': (menuId: 'pecuaria_confinamento', appScreen: null),
     'Pecuária Leiteira': (menuId: 'pecuaria_leite', appScreen: null),
     'Construtor de Planilhas': (menuId: 'construtor_planilhas', appScreen: null),
@@ -448,6 +450,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'transporte_motoristas': 'Transporte',
     'transporte_mdfe': 'Transporte',
     'transporte_cte': 'Transporte',
+    'jur_radar': 'Advocacia',
     'nfe_serie': 'Notas Fiscais',
     'nfe_finalidade': 'Notas Fiscais',
     'nfe_tipo_operacao': 'Notas Fiscais',
@@ -2507,6 +2510,9 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         break;
       case 'Pecuária Leiteira':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Pecuária Leiteira')), body: const SafeArea(child: LeiteScreen()))));
+        break;
+      case 'Radar Jurídico':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Radar Jurídico')), body: const SafeArea(child: JurRadarScreen()))));
         break;
       case 'Rebanho':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Rebanho')), body: const SafeArea(child: PecuariaScreen.rebanho()))));

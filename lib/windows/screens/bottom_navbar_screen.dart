@@ -1,4 +1,5 @@
 import '../../widgets/pecuaria_screen.dart';
+import '../../widgets/juridico/jur_radar_screen.dart';
 import '../../widgets/pecuaria/confinamento_screen.dart';
 import '../../widgets/pecuaria/leite_screen.dart';
 import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
@@ -689,6 +690,7 @@ class _WindowsBottomNavBarScreenState extends State<WindowsBottomNavBarScreen> {
       const PecuariaScreen.rebanho(), // 235: Rebanho
       const ConfinamentoScreen(), // 236: Confinamento
       const LeiteScreen(), // 237: Pecuária Leiteira
+      const JurRadarScreen(), // 238: Radar (Advocacia)
       ];
 
   String get userName {
