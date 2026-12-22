@@ -41,8 +41,9 @@ class _JurRadarScreenState extends State<JurRadarScreen> {
   Widget build(BuildContext context) => DynamicGridDynamicScreen(
         key: ValueKey('jur_radar_grid_${_de}_$_versao'),
         telaNome: 'jur_radar',
-        hasPermission: (p) => p.toLowerCase() == 'view' || p.toLowerCase() == 'ver',
-        showAppBar: false,
+        hasPermission: (_) => false, // somente leitura: sem botoes automaticos (so customActions)
+        showAppBar: true,
+        tituloOverride: 'Radar Jurídico',
         extraParams: {'de': _de},
         headerActions: [
           TextButton.icon(
