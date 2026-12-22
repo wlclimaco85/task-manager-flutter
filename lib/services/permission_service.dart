@@ -175,6 +175,8 @@ class PermissionService {
     'dicionario_dados': 'dicionario_dados',
     'construtor_telas': 'construtor_telas',
     'telas_personalizadas': 'telas_personalizadas',
+    'bar_mesas': 'bar_mesas',
+    'bar_comandas': 'bar_comandas',
     'dashboards_personalizados': 'dashboards_personalizados',
     'construtor_dashboards': 'construtor_dashboards',
     'relatorios_personalizados': 'relatorios_personalizados',

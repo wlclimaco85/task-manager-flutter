@@ -74,6 +74,8 @@ enum AppScreen {
   transporteVeiculos, transporteMotoristas, transporteMdfe, transporteCte,
   // Modulo Advocacia (juridico): Radar
   jurRadar, jurProcessos, jurPrazos, jurClientes, jurTarefas, jurCalendario,
+  // Modulo Bar e Restaurante
+  barMesas, barComandas,
   // Paridade Web/Windows/Mobile
   regraFiscal, cobrancaAutomatica, aprovacaoPagamentos, sistemaTest,
   rateioFinanceiro, baixaAutomatica, renegociacao, contaContabil, relatorioDpRh,
@@ -177,6 +179,8 @@ const _escritorioScreens = {
   AppScreen.transporteVeiculos: _all,
   AppScreen.transporteMotoristas: _all,
   AppScreen.transporteMdfe: _all,
+  AppScreen.barMesas: _all,
+  AppScreen.barComandas: _all,
   AppScreen.transporteCte: _all,
   AppScreen.jurRadar: _all,
   AppScreen.jurProcessos: _all,
@@ -437,6 +441,8 @@ class SecurityMatrix {
     AppScreen.transporteVeiculos: ['transporte_veiculos', 'transporteveiculos'],
     AppScreen.transporteMotoristas: ['transporte_motoristas', 'transportemotoristas'],
     AppScreen.transporteMdfe: ['transporte_mdfe', 'transportemdfe'],
+    AppScreen.barMesas: ['bar_mesas', 'barmesas', 'mesas'],
+    AppScreen.barComandas: ['bar_comandas', 'barcomandas', 'comandas'],
     AppScreen.transporteCte: ['transporte_cte', 'transportecte'],
     AppScreen.jurRadar: ['jur_radar', 'jurradar'],
     AppScreen.jurProcessos: ['jur_processos', 'jurprocessos'],
@@ -671,6 +677,10 @@ const Map<String, Set<AppScreen>> _moduloToScreens = {
     AppScreen.produto, AppScreen.unidadeMedida, AppScreen.catalogoProduto, AppScreen.nfeSerie,
     AppScreen.dashFiscalArea, AppScreen.regraFiscal,
   },
+  // Modulo licenciavel proprio 'Bar e Restaurante' (modulo_servico): so libera com a contratacao.
+  'Bar e Restaurante': {
+    AppScreen.barMesas, AppScreen.barComandas,
+  },
   // Modulo licenciavel proprio (modulo_servico 'Transporte', id 17): contratar Notas Fiscais nao libera.
   'Transporte': {
     AppScreen.transporteVeiculos, AppScreen.transporteMotoristas,
@@ -878,6 +888,9 @@ class ModuloAccess {
       'NFS-e',
       'NFSe',
     ],
+    'Bar e Restaurante': [
+      'Bar e Restaurante',
+    ],
     'Transporte': [
       'Transporte',
     ],
@@ -1016,6 +1029,8 @@ class ModuloAccess {
     'jur_clientes': 'Advocacia',
     'jur_tarefas': 'Advocacia',
     'jur_calendario': 'Advocacia',
+    'bar_mesas': 'Bar e Restaurante',
+    'bar_comandas': 'Bar e Restaurante',
     'nfe_serie': 'Notas Fiscais',
     'nfe_finalidade': 'Notas Fiscais',
     'nfe_tipo_operacao': 'Notas Fiscais',
@@ -1143,6 +1158,13 @@ class ModuloAccess {
   };
 
   static bool isMenuItemAllowed(String menuItemId) {
+    // Bar e Restaurante: modulo pago proprio. Sem contratacao nao aparece, mesmo sem
+    // nenhum modulo configurado (antes caia no 'sem modulos = libera tudo' e o menu
+    // aparecia para quem o backend recusa com 403 'Modulo nao contratado').
+    if (menuItemId == 'bar_mesas' || menuItemId == 'bar_comandas') {
+      return AuthUtility.userInfo?.login?.tipoLogin == LoginEnum.MASTER ||
+          isModuloContratado('Bar e Restaurante');
+    }
     // Modulos pagos (Confinamento / Pecuaria Leiteira): sem contratacao nao aparece,
     // mesmo que o usuario nao tenha nenhum modulo configurado.
     if (menuItemId == 'pecuaria_confinamento') {

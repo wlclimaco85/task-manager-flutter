@@ -195,6 +195,7 @@ import './frequencia_screen.dart';
 import './home_saude_aluno_screen.dart';
 import './historico_treino_screen.dart';
 import '../../customization/dynamic_grid_dynamic_screen.dart';
+import '../../widgets/bar/bar_mesas_view.dart';
 import '../../widgets/dp/dp_dashboard_screen.dart';
 import '../../widgets/importacao_fiscal_automacao_screen.dart';
 import '../../widgets/sessoes_screen.dart';
@@ -726,6 +727,8 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
       const JurClientesScreen(), // 241: Clientes do escritorio (Advocacia)
       const JurTarefasScreen(), // 242: Tarefas (Advocacia)
       const JurCalendarioScreen(), // 243: Calendario forense (Advocacia)
+      DynamicGridDynamicScreen(telaNome: 'bar_mesa', hasPermission: _screenPermission(AppScreen.barMesas)), // 244: Bar - Mesas
+      const BarMesasView(), // 245: Bar - Comandas
     ];
   }
 

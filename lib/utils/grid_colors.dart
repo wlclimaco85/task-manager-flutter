@@ -42,6 +42,7 @@ class GridColors {
   static const Color errorDark = Color(0xFFB71C1C);
   static const Color successDark = Color(0xFF1B5E20);
   static const Color warningDark = Color(0xFFE65100);
+  static const Color warningLight = Color(0xFFFFF3E0);
   static const Color neutral = Color(0xFF757575);
   static const Color borderSubtle = Color(0xFFDDDDDD);
   static const Color statusHoliday = Color(0xFF1565C0);
