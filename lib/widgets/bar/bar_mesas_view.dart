@@ -242,7 +242,7 @@ class _BarMesasViewState extends State<BarMesasView> {
                       style: Theme.of(context)
                           .textTheme
                           .titleLarge
-                          ?.copyWith(color: GridColors.textPrimary)),
+                          ?.copyWith(color: GridColors.textSecondary)),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -254,14 +254,14 @@ class _BarMesasViewState extends State<BarMesasView> {
                       Flexible(
                           child: Text(v.texto,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: GridColors.textPrimary))),
+                              style: const TextStyle(color: GridColors.textSecondary))),
                     ]),
                   ),
                   if (total != null) ...[
                     const Spacer(),
                     Text(total,
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold, color: GridColors.textPrimary)),
+                            fontWeight: FontWeight.bold, color: GridColors.textSecondary)),
                   ],
                 ]),
               ),

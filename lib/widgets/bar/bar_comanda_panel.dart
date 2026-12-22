@@ -254,12 +254,12 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
                       style: Theme.of(context)
                           .textTheme
                           .titleLarge
-                          ?.copyWith(color: GridColors.textPrimary))),
+                          ?.copyWith(color: GridColors.textSecondary))),
               Semantics(
                   label: 'Total $total',
                   child: Text(total,
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: GridColors.textPrimary, fontWeight: FontWeight.bold))),
+                          color: GridColors.textSecondary, fontWeight: FontWeight.bold))),
             ]),
           ),
         ),
