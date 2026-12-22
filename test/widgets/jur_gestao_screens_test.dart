@@ -39,4 +39,9 @@ void main() {
     expect(grid.headerActions, isNotNull);
     expect(grid.headerActions!.length, 1);
   });
+
+  testWidgets('Intimacoes tem botao Novo no cabecalho', (t) async {
+    final grid = await _montar(t, const JurIntimacoesScreen());
+    expect(grid.headerActions!.length, 1);
+  });
 }

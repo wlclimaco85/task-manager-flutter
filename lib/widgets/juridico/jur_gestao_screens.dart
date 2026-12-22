@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/juridico_service.dart';
+import '../../utils/app_logger.dart';
 import 'jur_kit.dart';
 
 /// Telas de gestao do escritorio (Advocacia): casos, documentos, equipes e intimacoes.
@@ -36,6 +37,33 @@ class _JurIntimacoesScreenState extends State<JurIntimacoesScreen> {
   late final JuridicoService _s = widget.servico ?? JuridicoService();
   int _versao = 0;
 
+  Future<void> _nova() async {
+    List<Map<String, dynamic>> processos = [];
+    try {
+      processos = await _s.listar('processos');
+    } catch (e, pilha) {
+      AppLogger.i.warn('Juridico: processos para intimacao: $e\n$pilha');
+    }
+    if (!mounted) return;
+    String rotulo(Map<String, dynamic> p) => '${p['id']} | ${p['numero_cnj']}';
+    final v = await jurFormulario(context, 'Nova intimação', [
+      JurCampo('processo', 'Processo', tipo: JurTipo.opcao, obrigatorio: true, opcoes: [for (final p in processos) rotulo(p)]),
+      const JurCampo('texto', 'Texto', tipo: JurTipo.multilinha, obrigatorio: true),
+      const JurCampo('tipo_comunicacao', 'Tipo de comunicação'),
+      const JurCampo('tipo_documento', 'Tipo de documento'),
+      const JurCampo('orgao', 'Órgão'),
+      const JurCampo('link', 'Link (http/https)'),
+      const JurCampo('data_disponibilizacao', 'Disponibilizada em', tipo: JurTipo.data),
+    ]);
+    if (v == null || !mounted) return;
+    final corpo = {...v}..remove('processo');
+    corpo['processo_id'] = int.tryParse('${v['processo']}'.split(' | ').first);
+    final ok = await jurTentar(context, 'criar intimacao', () async {
+      await _s.agir('intimacoes', corpo);
+    }, sucesso: 'Intimação registrada.');
+    if (ok && mounted) setState(() => _versao++);
+  }
+
   Future<void> _lida(BuildContext ctx, Map<String, dynamic> i) async {
     final ok = await jurTentar(ctx, 'marcar intimacao lida', () async {
       await _s.agir('intimacoes/${i['id']}/lida');
@@ -48,6 +76,9 @@ class _JurIntimacoesScreenState extends State<JurIntimacoesScreen> {
         key: ValueKey('jur_intimacoes_grid_$_versao'),
         telaNome: 'jur_intimacao',
         somenteLeitura: true,
+        headerActions: [
+          TextButton.icon(key: const Key('jur_nova_intimacao'), onPressed: _nova, icon: const Icon(Icons.add), label: const Text('Novo')),
+        ],
         acoes: [
           JurAcaoLinha(
             icon: Icons.mark_email_read_outlined,

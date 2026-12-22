@@ -173,6 +173,8 @@ class PermissionService {
     'jur_documentos': 'jur_documentos',
     'jur_equipes': 'jur_equipes',
     'jur_intimacoes': 'jur_intimacoes',
+    'jur_webhooks': 'jur_webhooks',
+    'jur_backup': 'jur_backup',
     // Plataforma low-code: Modulo Java (upload de .jar). Somente MASTER (ver masterOnly nos menus).
     'modulo_java': 'modulo_java',
     'dicionario_dados': 'dicionario_dados',
