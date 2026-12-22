@@ -66,8 +66,9 @@ class _JurCalendarioScreenState extends State<JurCalendarioScreen> {
   Widget build(BuildContext context) => DynamicGridDynamicScreen(
         key: ValueKey('jur_calendario_grid_${_tribunal}_${_ano}_$_versao'),
         telaNome: 'jur_calendario',
-        hasPermission: (p) => p.toLowerCase() == 'view' || p.toLowerCase() == 'ver',
-        showAppBar: false,
+        hasPermission: (_) => false, // somente leitura: sem botoes automaticos (so customActions)
+        showAppBar: true,
+        tituloOverride: 'Calendário Forense',
         extraParams: {'tribunal': _tribunal, 'ano': _ano},
         headerActions: [
           TextButton.icon(icon: const Icon(Icons.account_balance), label: Text(_tribunal.toUpperCase()), onPressed: _trocarTribunal),
