@@ -43,10 +43,12 @@ class _JurRadarScreenState extends State<JurRadarScreen> {
         telaNome: 'jur_radar',
         hasPermission: (_) => false, // somente leitura: sem botoes automaticos (so customActions)
         showAppBar: true,
+        showFab: false,
         tituloOverride: 'Radar Jurídico',
         extraParams: {'de': _de},
         headerActions: [
           TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onPrimary),
             icon: Icon(_de == 'eu' ? Icons.person : Icons.groups),
             label: Text(_de == 'eu' ? 'Meus' : 'Escritório'),
             onPressed: () => setState(() => _de = _de == 'eu' ? 'todos' : 'eu'),

@@ -68,12 +68,13 @@ class _JurCalendarioScreenState extends State<JurCalendarioScreen> {
         telaNome: 'jur_calendario',
         hasPermission: (_) => false, // somente leitura: sem botoes automaticos (so customActions)
         showAppBar: true,
+        showFab: false,
         tituloOverride: 'Calendário Forense',
         extraParams: {'tribunal': _tribunal, 'ano': _ano},
         headerActions: [
-          TextButton.icon(icon: const Icon(Icons.account_balance), label: Text(_tribunal.toUpperCase()), onPressed: _trocarTribunal),
+          TextButton.icon(style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onPrimary), icon: const Icon(Icons.account_balance), label: Text(_tribunal.toUpperCase()), onPressed: _trocarTribunal),
           IconButton(tooltip: 'Ano anterior', icon: const Icon(Icons.chevron_left), onPressed: () => _ano_(-1)),
-          Center(child: Text('$_ano')),
+          Center(child: Text('$_ano', style: TextStyle(color: Theme.of(context).colorScheme.onPrimary))),
           IconButton(tooltip: 'Próximo ano', icon: const Icon(Icons.chevron_right), onPressed: () => _ano_(1)),
           IconButton(tooltip: 'Feriados do escritório', icon: const Icon(Icons.edit_calendar), onPressed: _feriados),
           IconButton(tooltip: 'Limites do Radar', icon: const Icon(Icons.tune), onPressed: _limites),
