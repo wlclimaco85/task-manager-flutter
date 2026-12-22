@@ -39,30 +39,15 @@ Future<void> _abrir(WidgetTester t, Widget tela) async {
 }
 
 void main() {
-  testWidgets('Radar lista itens por urgencia com alvo >= 44px', (t) async {
-    await _abrir(
-        t,
-        JurRadarScreen(
-            servico: _Falso({
-          'radar': {
-            'contagem': {'critica': 1},
-            'itens': [
-              {'id': 'prazo:7', 'tipo': 'prazo', 'titulo': 'Contestacao', 'urgencia': 'critica', 'acoes': ['cumprir']},
-            ],
-          }
-        })));
-    final cartao = find.byKey(const Key('jur_radar_prazo:7'));
-    expect(cartao, findsOneWidget);
-    expect(t.getSize(cartao).height, greaterThanOrEqualTo(44));
-    expect(find.text('Contestacao'), findsOneWidget);
-    expect(find.text('critica: 1'), findsOneWidget);
-  });
-
-  testWidgets('Radar vazio e erro de permissao mostram aviso', (t) async {
-    await _abrir(t, JurRadarScreen(servico: _Falso({'radar': {}})));
-    expect(find.byKey(const Key('jur_vazio')), findsOneWidget);
-    await _abrir(t, JurRadarScreen(servico: _Falso({}, falha: true)));
-    expect(find.byKey(const Key('jur_erro')), findsOneWidget);
+  testWidgets('Radar usa a grid dinamica padrao com botoes de acao por item', (t) async {
+    await _montar(t, JurRadarScreen(servico: _Falso({})));
+    final grid = t.widget<DynamicGridDynamicScreen>(find.byType(DynamicGridDynamicScreen));
+    expect(grid.telaNome, 'jur_radar');
+    expect(grid.extraParams, {'de': 'eu'});
+    final acoes = grid.customActions!();
+    expect(acoes.map((a) => a.label), ['Cumprir', 'Concluir', 'Marcar como vista']);
+    expect(acoes.first.isVisible!({'acoes': ['abrir', 'cumprir']}), isTrue);
+    expect(acoes.first.isVisible!({'acoes': ['abrir']}), isFalse);
   });
 
   testWidgets('Cadastros usam a grid dinamica padrao com o dicionario de dados', (t) async {
@@ -90,9 +75,11 @@ void main() {
     expect(acoes.map((a) => a.label), ['Concluir']);
   });
 
-  testWidgets('Calendario abre sem tribunal e nao quebra', (t) async {
-    await _abrir(t, JurCalendarioScreen(servico: _Falso({'calendarios/ajustes': {'ajustes': {}}})));
-    expect(find.byType(JurCalendarioScreen), findsOneWidget);
+  testWidgets('Calendario forense usa a grid dinamica padrao filtrada por tribunal/ano', (t) async {
+    await _montar(t, JurCalendarioScreen(servico: _Falso({})));
+    final grid = t.widget<DynamicGridDynamicScreen>(find.byType(DynamicGridDynamicScreen));
+    expect(grid.telaNome, 'jur_calendario');
+    expect(grid.extraParams!['tribunal'], 'tjsp');
   });
 }
 
