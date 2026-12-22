@@ -8,6 +8,7 @@ import '../models/auth_utility.dart';
 import '../models/login_model.dart';
 import '../services/permission_service.dart';
 import '../utils/api_links.dart';
+import 'app_logger.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Telas / recursos
@@ -798,6 +799,7 @@ class ModuloAccess {
       'Accept': 'application/json',
     };
 
+    _falhouCarga = false;
     Set<String> empresaModulos = {};
     Set<String> parceiroModulos = {};
 
@@ -813,12 +815,10 @@ class ModuloAccess {
           developer.log('API ${resp.statusCode} ao buscar empresa-módulos');
           throw Exception('API ${resp.statusCode} empresa-módulos');
         }
-      } on TimeoutException {
-        developer.log('Timeout ao buscar empresa-módulos');
-        rethrow;
-      } on Exception {
-        developer.log('Erro ao buscar empresa-módulos');
-        rethrow;
+      } catch (e, st) {
+        // Nunca travar o login: segue com a lista vazia (deny-by-default) e nao cacheia a falha.
+        _falhouCarga = true;
+        AppLogger.i.warn('SecurityMatrix: falha ao buscar empresa-modulos: $e\n$st');
       }
     }
 
@@ -834,12 +834,10 @@ class ModuloAccess {
           developer.log('API ${resp.statusCode} ao buscar parceiro-módulos');
           throw Exception('API ${resp.statusCode} parceiro-módulos');
         }
-      } on TimeoutException {
-        developer.log('Timeout ao buscar parceiro-módulos');
-        rethrow;
-      } on Exception {
-        developer.log('Erro ao buscar parceiro-módulos');
-        rethrow;
+      } catch (e, st) {
+        // Nunca travar o login: segue com a lista vazia (deny-by-default) e nao cacheia a falha.
+        _falhouCarga = true;
+        AppLogger.i.warn('SecurityMatrix: falha ao buscar parceiro-modulos: $e\n$st');
       }
     }
 
@@ -859,8 +857,10 @@ class ModuloAccess {
         !_financeiroCompleto.any(_modulosContratados.contains)) {
       _modulosContratados.add('Financeiro Limitado');
     }
-    _loaded = true;
+    _loaded = !_falhouCarga;
   }
+
+  static bool _falhouCarga = false;
 
   static const Map<String, List<String>> _moduloAliases = {
     'Notas Fiscais': [

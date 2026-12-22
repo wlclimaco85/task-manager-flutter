@@ -3043,6 +3043,29 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
           ],
         ),
       _ModuloGroup(
+        'Bar e Restaurante',
+        Icons.restaurant_menu,
+        [
+          _MoreMenuAction(Icons.table_restaurant, 'Mesas'),
+          _MoreMenuAction(Icons.receipt_long, 'Comandas'),
+        ],
+      ),
+      _ModuloGroup(
+        'Advocacia',
+        Icons.gavel,
+        [
+          _MoreMenuAction(Icons.track_changes, 'Radar Jurídico'),
+          _MoreMenuAction(Icons.gavel, 'Processos'),
+          _MoreMenuAction(Icons.timer, 'Prazos'),
+          _MoreMenuAction(Icons.checklist, 'Tarefas'),
+          _MoreMenuAction(Icons.event, 'Calendário Forense'),
+          _MoreMenuAction(Icons.folder_open, 'Casos'),
+          _MoreMenuAction(Icons.description, 'Documentos Jurídicos'),
+          _MoreMenuAction(Icons.groups, 'Equipes'),
+          _MoreMenuAction(Icons.notifications_active, 'Intimações'),
+        ],
+      ),
+      _ModuloGroup(
         'Sistema',
         Icons.settings,
         [

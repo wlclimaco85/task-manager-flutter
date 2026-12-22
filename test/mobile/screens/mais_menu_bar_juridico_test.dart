@@ -1,0 +1,18 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Regressao paridade mobile: o menu "Mais" precisa ter Bar e Restaurante e Advocacia
+/// (as telas e a navegacao ja existiam, so faltavam as entradas do menu).
+void main() {
+  test('menu Mais lista Bar e Restaurante e Advocacia com as telas existentes', () {
+    final src = File('lib/mobile/screens/bottom_navbar_screen.dart').readAsStringSync();
+    for (final t in [
+      "'Bar e Restaurante'", "'Mesas'", "'Comandas'", "'Advocacia'", "'Radar Jurídico'",
+      "'Processos'", "'Prazos'", "'Tarefas'", "'Calendário Forense'", "'Casos'",
+      "'Documentos Jurídicos'", "'Equipes'", "'Intimações'",
+    ]) {
+      expect(RegExp("_MoreMenuAction\\([^\\n]*,\\s*$t\\)|_ModuloGroup\\(\\s*$t,").hasMatch(src), isTrue, reason: t);
+    }
+  });
+}
