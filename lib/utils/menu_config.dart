@@ -1204,11 +1204,6 @@ class MenuConfig {
             icon: FontAwesomeIcons.calendarCheck,
             screenIndex: 240),
         MenuItem(
-            id: 'jur_clientes',
-            label: 'Clientes do Escritório',
-            icon: FontAwesomeIcons.userTie,
-            screenIndex: 241),
-        MenuItem(
             id: 'jur_tarefas',
             label: 'Tarefas',
             icon: FontAwesomeIcons.listCheck,
@@ -1223,11 +1218,6 @@ class MenuConfig {
             label: 'Casos',
             icon: FontAwesomeIcons.briefcase,
             screenIndex: 246),
-        MenuItem(
-            id: 'jur_honorarios',
-            label: 'Honorários',
-            icon: FontAwesomeIcons.sackDollar,
-            screenIndex: 247),
         MenuItem(
             id: 'jur_documentos',
             label: 'Documentos Jurídicos',

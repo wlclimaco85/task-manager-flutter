@@ -2,7 +2,6 @@ import '../../widgets/pecuaria_screen.dart';
 import '../../widgets/juridico/jur_radar_screen.dart';
 import '../../widgets/juridico/jur_processos_screen.dart';
 import '../../widgets/juridico/jur_prazos_screen.dart';
-import '../../widgets/juridico/jur_clientes_screen.dart';
 import '../../widgets/juridico/jur_tarefas_screen.dart';
 import '../../widgets/juridico/jur_gestao_screens.dart';
 import '../../widgets/juridico/jur_calendario_screen.dart';
@@ -393,11 +392,9 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Radar Jurídico': (menuId: 'jur_radar', appScreen: AppScreen.jurRadar),
     'Processos': (menuId: 'jur_processos', appScreen: AppScreen.jurProcessos),
     'Prazos': (menuId: 'jur_prazos', appScreen: AppScreen.jurPrazos),
-    'Clientes do Escritório': (menuId: 'jur_clientes', appScreen: AppScreen.jurClientes),
     'Tarefas': (menuId: 'jur_tarefas', appScreen: AppScreen.jurTarefas),
     'Calendário Forense': (menuId: 'jur_calendario', appScreen: AppScreen.jurCalendario),
     'Casos': (menuId: 'jur_casos', appScreen: AppScreen.jurCasos),
-    'Honorários': (menuId: 'jur_honorarios', appScreen: AppScreen.jurHonorarios),
     'Documentos Jurídicos': (menuId: 'jur_documentos', appScreen: AppScreen.jurDocumentos),
     'Equipes': (menuId: 'jur_equipes', appScreen: AppScreen.jurEquipes),
     'Intimações': (menuId: 'jur_intimacoes', appScreen: AppScreen.jurIntimacoes),
@@ -473,11 +470,9 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'jur_radar': 'Advocacia',
     'jur_processos': 'Advocacia',
     'jur_prazos': 'Advocacia',
-    'jur_clientes': 'Advocacia',
     'jur_tarefas': 'Advocacia',
     'jur_calendario': 'Advocacia',
     'jur_casos': 'Advocacia',
-    'jur_honorarios': 'Advocacia',
     'jur_documentos': 'Advocacia',
     'jur_equipes': 'Advocacia',
     'jur_intimacoes': 'Advocacia',
@@ -2571,14 +2566,8 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
       case 'Prazos':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Prazos')), body: const SafeArea(child: JurPrazosScreen()))));
         break;
-      case 'Clientes do Escritório':
-        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Clientes do Escritório')), body: const SafeArea(child: JurClientesScreen()))));
-        break;
       case 'Casos':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Casos')), body: const SafeArea(child: JurCasosScreen()))));
-        break;
-      case 'Honorários':
-        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Honorários')), body: const SafeArea(child: JurHonorariosScreen()))));
         break;
       case 'Documentos Jurídicos':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Documentos Jurídicos')), body: const SafeArea(child: JurDocumentosScreen()))));

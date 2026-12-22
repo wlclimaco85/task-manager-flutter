@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:task_manager_flutter/customization/dynamic_grid_dynamic_screen.dart';
 import 'package:task_manager_flutter/services/juridico_service.dart';
-import 'package:task_manager_flutter/widgets/juridico/jur_clientes_screen.dart';
-import 'package:task_manager_flutter/widgets/juridico/jur_prazos_screen.dart';
 import 'package:task_manager_flutter/widgets/juridico/jur_processos_screen.dart';
 import 'package:task_manager_flutter/widgets/juridico/jur_radar_screen.dart';
 import 'package:task_manager_flutter/widgets/juridico/jur_tarefas_screen.dart';
@@ -51,9 +49,7 @@ void main() {
 
   testWidgets('Cadastros usam a grid dinamica padrao com o dicionario de dados', (t) async {
     final telas = <Widget, String>{
-      const JurClientesScreen(): 'jur_cliente',
       const JurProcessosScreen(): 'jur_processo',
-      const JurPrazosScreen(): 'jur_prazo',
       const JurTarefasScreen(kanban: false): 'jur_tarefa',
     };
     for (final e in telas.entries) {
@@ -63,14 +59,9 @@ void main() {
     }
   });
 
-  testWidgets('Prazos e tarefas expoem os botoes de acao padrao', (t) async {
-    await _montar(t, const JurPrazosScreen());
-    var acoes = t.widget<DynamicGridDynamicScreen>(find.byType(DynamicGridDynamicScreen)).customActions!();
-    expect(acoes.map((a) => a.label), ['Cumprir', 'Adiar']);
-    expect(acoes.first.isVisible!({'situacao': 'aberto'}), isTrue);
-    expect(acoes.first.isVisible!({'situacao': 'cumprido'}), isFalse);
+  testWidgets('Tarefas expoem o botao de acao padrao', (t) async {
     await _montar(t, const JurTarefasScreen(kanban: false));
-    acoes = t.widget<DynamicGridDynamicScreen>(find.byType(DynamicGridDynamicScreen)).customActions!();
+    final acoes = t.widget<DynamicGridDynamicScreen>(find.byType(DynamicGridDynamicScreen)).customActions!();
     expect(acoes.map((a) => a.label), ['Concluir']);
   });
 

@@ -274,6 +274,12 @@ void main() {
     expect(radar.telaNome, 'jur_radar');
   });
 
+  test('Clientes do Escritorio e Honorarios sairam do catalogo (parceiros e Contas a Pagar)', () {
+    final telas = RolePermissionCatalog.groups().expand((g) => g.entries).map((t) => t.telaNome).toSet();
+    expect(telas, isNot(contains('jur_clientes')));
+    expect(telas, isNot(contains('jur_honorarios')));
+  });
+
   test('catalogo de permissoes mostra as telas do modulo Advocacia', () {
     final telas = RolePermissionCatalog.groups()
         .expand((grupo) => grupo.entries)
@@ -282,11 +288,9 @@ void main() {
     for (final id in [
       'jur_processos',
       'jur_prazos',
-      'jur_clientes',
       'jur_tarefas',
       'jur_calendario',
       'jur_casos',
-      'jur_honorarios',
       'jur_documentos',
       'jur_equipes',
       'jur_intimacoes',

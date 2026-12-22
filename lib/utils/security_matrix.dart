@@ -73,7 +73,7 @@ enum AppScreen {
   // Modulo Transporte (MDF-e): cadastros de veiculos e motoristas
   transporteVeiculos, transporteMotoristas, transporteMdfe, transporteCte,
   // Modulo Advocacia (juridico): Radar
-  jurRadar, jurProcessos, jurPrazos, jurClientes, jurTarefas, jurCalendario, jurCasos, jurHonorarios, jurDocumentos, jurEquipes, jurIntimacoes,
+  jurRadar, jurProcessos, jurPrazos, jurTarefas, jurCalendario, jurCasos, jurDocumentos, jurEquipes, jurIntimacoes,
   // Modulo Bar e Restaurante
   barMesas, barComandas,
   // Paridade Web/Windows/Mobile
@@ -185,11 +185,9 @@ const _escritorioScreens = {
   AppScreen.jurRadar: _all,
   AppScreen.jurProcessos: _all,
   AppScreen.jurPrazos: _all,
-  AppScreen.jurClientes: _all,
   AppScreen.jurTarefas: _all,
   AppScreen.jurCalendario: _all,
   AppScreen.jurCasos: _all,
-  AppScreen.jurHonorarios: _all,
   AppScreen.jurDocumentos: _all,
   AppScreen.jurEquipes: _all,
   AppScreen.jurIntimacoes: _all,
@@ -452,11 +450,9 @@ class SecurityMatrix {
     AppScreen.jurRadar: ['jur_radar', 'jurradar'],
     AppScreen.jurProcessos: ['jur_processos', 'jurprocessos'],
     AppScreen.jurPrazos: ['jur_prazos', 'jurprazos'],
-    AppScreen.jurClientes: ['jur_clientes', 'jurclientes'],
     AppScreen.jurTarefas: ['jur_tarefas', 'jurtarefas'],
     AppScreen.jurCalendario: ['jur_calendario', 'jurcalendario'],
     AppScreen.jurCasos: ['jur_casos', 'jurcasos'],
-    AppScreen.jurHonorarios: ['jur_honorarios', 'jurhonorarios'],
     AppScreen.jurDocumentos: ['jur_documentos', 'jurdocumentos'],
     AppScreen.jurEquipes: ['jur_equipes', 'jurequipes'],
     AppScreen.jurIntimacoes: ['jur_intimacoes', 'jurintimacoes'],
@@ -698,8 +694,8 @@ const Map<String, Set<AppScreen>> _moduloToScreens = {
   },
   // Modulo licenciavel proprio (modulo_servico 'Advocacia'): so libera com a contratacao.
   'Advocacia': {
-    AppScreen.jurRadar, AppScreen.jurProcessos, AppScreen.jurPrazos, AppScreen.jurClientes,
-    AppScreen.jurTarefas, AppScreen.jurCalendario, AppScreen.jurCasos, AppScreen.jurHonorarios, AppScreen.jurDocumentos, AppScreen.jurEquipes, AppScreen.jurIntimacoes,
+    AppScreen.jurRadar, AppScreen.jurProcessos, AppScreen.jurPrazos,
+    AppScreen.jurTarefas, AppScreen.jurCalendario, AppScreen.jurCasos, AppScreen.jurDocumentos, AppScreen.jurEquipes, AppScreen.jurIntimacoes,
   },
   'Departamento Pessoal': {
     AppScreen.ponto, AppScreen.pontoWeb, AppScreen.solicitacaoAjustePonto,
@@ -1041,11 +1037,9 @@ class ModuloAccess {
     'jur_radar': 'Advocacia',
     'jur_processos': 'Advocacia',
     'jur_prazos': 'Advocacia',
-    'jur_clientes': 'Advocacia',
     'jur_tarefas': 'Advocacia',
     'jur_calendario': 'Advocacia',
     'jur_casos': 'Advocacia',
-    'jur_honorarios': 'Advocacia',
     'jur_documentos': 'Advocacia',
     'jur_equipes': 'Advocacia',
     'jur_intimacoes': 'Advocacia',

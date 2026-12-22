@@ -3,6 +3,7 @@ import 'package:table_calendar/table_calendar.dart';
 
 import '../../services/juridico_service.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/grid_colors.dart';
 import 'jur_kit.dart';
 
 /// Faixas de antecedencia dos alertas de audiencia (mesmas do backend).
@@ -284,10 +285,13 @@ class _JurCalendarioScreenState extends State<JurCalendarioScreen> {
       rowHeight: 52,
       headerStyle: const HeaderStyle(formatButtonVisible: false, titleCentered: true),
       calendarStyle: CalendarStyle(
-        todayDecoration: BoxDecoration(color: tema.colorScheme.primary.withValues(alpha: 0.35), shape: BoxShape.circle),
+        outsideDaysVisible: false,
+        weekendTextStyle: const TextStyle(color: GridColors.textMuted),
+        todayTextStyle: TextStyle(color: tema.colorScheme.primary, fontWeight: FontWeight.w700),
+        todayDecoration: BoxDecoration(border: Border.all(color: tema.colorScheme.primary, width: 1.5), shape: BoxShape.circle),
         selectedDecoration: BoxDecoration(color: tema.colorScheme.primary, shape: BoxShape.circle),
-        markerDecoration: BoxDecoration(color: tema.colorScheme.secondary, shape: BoxShape.circle),
       ),
+      calendarBuilders: CalendarBuilders<_Evento>(markerBuilder: (ctx, dia, eventos) => _marcadores(eventos)),
       onDaySelected: (sel, foco) => setState(() {
         _dia = sel;
         _foco = foco;
@@ -298,6 +302,41 @@ class _JurCalendarioScreenState extends State<JurCalendarioScreen> {
       },
     );
   }
+
+  static Color _corEvento(String tipo, ColorScheme cs) =>
+      switch (tipo) { 'audiencia' => cs.primary, 'prazo' => GridColors.warning, _ => GridColors.neutral };
+
+  Widget _marcadores(List<_Evento> eventos) {
+    if (eventos.isEmpty) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final tipos = {for (final e in eventos) e.tipo}.toList();
+    return Positioned(
+      bottom: 4,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final t in tipos)
+          Container(
+              width: 6,
+              height: 6,
+              margin: const EdgeInsets.symmetric(horizontal: 1.5),
+              decoration: BoxDecoration(color: _corEvento(t, cs), shape: t == 'feriado' ? BoxShape.rectangle : BoxShape.circle)),
+      ]),
+    );
+  }
+
+  Widget _legenda() {
+    final cs = Theme.of(context).colorScheme;
+    Widget item(String t, String r) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: _corEvento(t, cs), shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Text(r, style: const TextStyle(fontSize: 12, color: GridColors.textMuted)),
+        ]);
+    return Padding(
+        key: const Key('jur_legenda'),
+        padding: const EdgeInsets.only(top: 8),
+        child: Wrap(spacing: 16, runSpacing: 4, children: [item('audiencia', 'Audiência'), item('prazo', 'Prazo'), item('feriado', 'Recesso/feriado')]));
+  }
+
+  static const _semana = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 
   Widget _painelDia({List<Widget> antes = const []}) {
     final eventos = _eventos(_dia);
@@ -311,7 +350,7 @@ class _JurCalendarioScreenState extends State<JurCalendarioScreen> {
         ...antes,
         Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(jurData(_iso(_dia)), style: Theme.of(context).textTheme.titleMedium)),
+            child: Text('${_semana[_dia.weekday - 1]}, ${jurData(_iso(_dia))}', style: Theme.of(context).textTheme.titleMedium)),
       ],
       item: _cartao,
     );
@@ -359,6 +398,10 @@ class _JurCalendarioScreenState extends State<JurCalendarioScreen> {
           selected: {_lista},
           onSelectionChanged: (s) => setState(() => _lista = s.first),
         ),
+        jurAcao('Hoje', Icons.today, () => setState(() {
+              _dia = _foco = DateTime.now();
+              _carregar();
+            }), key: const Key('jur_hoje')),
         IconButton(
             tooltip: 'Feriados do escritório',
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
@@ -381,12 +424,12 @@ class _JurCalendarioScreenState extends State<JurCalendarioScreen> {
       if (_lista) return _visaoLista();
       if (c.maxWidth >= 900) {
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 3, child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: _grade(tema))),
+          Expanded(flex: 3, child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(children: [_grade(tema), _legenda()]))),
           Expanded(flex: 2, child: _painelDia()),
         ]);
       }
       // Estreito: a grade e o painel do dia rolam juntos (uma coluna so).
-      return _painelDia(antes: [_grade(tema), const SizedBox(height: 8)]);
+      return _painelDia(antes: [_grade(tema), _legenda(), const SizedBox(height: 8)]);
     });
     return Material(
       color: tema.scaffoldBackgroundColor,

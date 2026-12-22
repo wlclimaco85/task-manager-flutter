@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../services/juridico_service.dart';
 import 'jur_kit.dart';
 
-/// Telas de gestao do escritorio (Advocacia): casos, honorarios, documentos, equipes e intimacoes.
+/// Telas de gestao do escritorio (Advocacia): casos, documentos, equipes e intimacoes.
 /// Todas usam a grid/form dinamicos padrao (dicionario de dados) via [jurGrid]; so as acoes sao daqui.
 
 /// Casos: CRUD padrao do dicionario `jur_caso`.
@@ -21,46 +21,6 @@ class JurEquipesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => jurGrid(key: const ValueKey('jur_equipes_grid'), telaNome: 'jur_equipe');
-}
-
-/// Honorarios: CRUD padrao (`jur_honorario`) + acao Registrar pagamento.
-class JurHonorariosScreen extends StatefulWidget {
-  final JuridicoService? servico;
-  const JurHonorariosScreen({super.key, this.servico});
-
-  @override
-  State<JurHonorariosScreen> createState() => _JurHonorariosScreenState();
-}
-
-class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
-  late final JuridicoService _s = widget.servico ?? JuridicoService();
-  int _versao = 0;
-
-  Future<void> _pagar(BuildContext ctx, Map<String, dynamic> h) async {
-    final v = await jurFormulario(ctx, 'Registrar pagamento', const [
-      JurCampo('valor', 'Valor (R\$)', tipo: JurTipo.numero, obrigatorio: true),
-      JurCampo('forma', 'Forma', tipo: JurTipo.opcao, opcoes: ['pix', 'transferencia', 'boleto', 'dinheiro', 'cartao'], inicial: 'pix'),
-    ]);
-    if (v == null) return;
-    final ok = await jurTentar(ctx, 'pagar honorario', () async {
-      await _s.agir('honorarios/${h['id']}/pagamentos', {'valor': '${v['valor']}', 'forma': v['forma'] ?? 'pix'});
-    }, sucesso: 'Pagamento registrado.');
-    if (ok && mounted) setState(() => _versao++);
-  }
-
-  @override
-  Widget build(BuildContext context) => jurGrid(
-        key: ValueKey('jur_honorarios_grid_$_versao'),
-        telaNome: 'jur_honorario',
-        acoes: [
-          JurAcaoLinha(
-            icon: Icons.payments_outlined,
-            label: 'Registrar pagamento',
-            isVisible: (h) => h['situacao'] == 'aberto',
-            onPressed: _pagar,
-          ),
-        ],
-      );
 }
 
 /// Intimacoes do DJEN: lista padrao (`jur_intimacao`) + acao Marcar como lida.
