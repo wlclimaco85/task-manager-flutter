@@ -11,10 +11,15 @@ import '../generic_grid_windows_screen.dart' as desktop_grid;
 /// (DynamicGridWindowsScreen); Mobile usa a grid em cartoes (coluna unica, alvos
 /// de toque >= 44px). So cores do tema do app.
 
-/// Web e Windows (tela larga) x Mobile nativo.
-bool jurDesktop() =>
-    kIsWeb ||
-    const {TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS}.contains(defaultTargetPlatform);
+/// Largura abaixo da qual a tela e tratada como celular (mesmo criterio de outras telas do app).
+const double jurLarguraMobile = 600;
+
+/// Web e Windows (tela larga) x Mobile nativo. Com [largura], navegador de celular (web estreito) cai no mobile.
+bool jurDesktop([double? largura]) {
+  if (largura != null && largura < jurLarguraMobile) return false;
+  return kIsWeb ||
+      const {TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS}.contains(defaultTargetPlatform);
+}
 
 /// Acao por registro, independente da variante de grid (desktop ou mobile).
 class JurAcaoLinha {
@@ -39,7 +44,24 @@ Widget jurGrid({
   Widget Function(Map<String, dynamic>)? detalhe,
   bool? desktop,
 }) {
-  if (desktop ?? jurDesktop()) {
+  if (desktop == null) {
+    return Builder(
+      builder: (c) => jurGrid(
+        key: key,
+        telaNome: telaNome,
+        somenteLeitura: somenteLeitura,
+        showAppBar: showAppBar,
+        titulo: titulo,
+        extraParams: extraParams,
+        additionalFormData: additionalFormData,
+        headerActions: headerActions,
+        acoes: acoes,
+        detalhe: detalhe,
+        desktop: jurDesktop(MediaQuery.sizeOf(c).width),
+      ),
+    );
+  }
+  if (desktop) {
     return _jurDesktopGrid(key, telaNome, somenteLeitura, showAppBar, titulo, extraParams, additionalFormData, headerActions, acoes, detalhe);
   }
   return mobile.DynamicGridDynamicScreen(

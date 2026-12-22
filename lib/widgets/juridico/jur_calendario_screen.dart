@@ -35,7 +35,8 @@ class _JurCalendarioScreenState extends State<JurCalendarioScreen> {
   bool _lista = false;
   bool _carregando = true;
   String? _erro;
-  int _anoFeriados = 0;
+  int _req = 0;
+  final Map<int, List<Map<String, dynamic>>> _feriadosAno = {};
   List<Map<String, dynamic>> _feriados = [];
   List<Map<String, dynamic>> _audiencias = [];
   List<Map<String, dynamic>> _prazos = [];
@@ -49,30 +50,41 @@ class _JurCalendarioScreenState extends State<JurCalendarioScreen> {
   static String _iso(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+  /// Cada chamada ganha um token; resposta de chamada antiga (troca rapida de mes) e descartada.
   Future<void> _carregar() async {
+    final token = ++_req;
     setState(() {
       _carregando = true;
       _erro = null;
     });
     try {
-      if (_anoFeriados != _foco.year) {
-        _feriados = await _s.listar('calendarios/dias', {'tribunal': _tribunal, 'ano': _foco.year});
-        _anoFeriados = _foco.year;
-      }
+      // Janela do mes anterior ao seguinte: cobre os dias vizinhos mostrados na grade, inclusive na virada de ano.
       final de = DateTime(_foco.year, _foco.month - 1, 1);
       final ate = DateTime(_foco.year, _foco.month + 2, 0);
-      _audiencias = await _s.listar('audiencias', {'de': _iso(de), 'ate': _iso(ate)});
-      try {
-        _prazos = (await _s.listar('prazos')).where((p) => p['situacao'] == 'aberto').toList();
-      } catch (e, pilha) {
-        _prazos = []; // secretaria nao ve prazos: o calendario segue com o resto
-        AppLogger.i.warn('Juridico: calendario sem prazos: $e\n$pilha');
+      for (final ano in {de.year, ate.year}) {
+        if (!_feriadosAno.containsKey(ano)) {
+          final lista = await _s.listar('calendarios/dias', {'tribunal': _tribunal, 'ano': ano});
+          if (token != _req || !mounted) return;
+          _feriadosAno[ano] = lista;
+        }
       }
+      final audiencias = await _s.listar('audiencias', {'de': _iso(de), 'ate': _iso(ate)});
+      var prazos = <Map<String, dynamic>>[];
+      try {
+        prazos = (await _s.listar('prazos')).where((p) => p['situacao'] == 'aberto').toList();
+      } catch (e, pilha) {
+        AppLogger.i.warn('Juridico: calendario sem prazos: $e\n$pilha'); // secretaria nao ve prazos: segue com o resto
+      }
+      if (token != _req || !mounted) return;
+      _audiencias = audiencias;
+      _prazos = prazos;
+      _feriados = [for (final l in _feriadosAno.values) ...l];
     } catch (e, pilha) {
+      if (token != _req || !mounted) return;
       AppLogger.i.warn('Juridico: calendario: $e\n$pilha');
       _erro = jurErro(e);
     }
-    if (mounted) setState(() => _carregando = false);
+    if (token == _req && mounted) setState(() => _carregando = false);
   }
 
   List<_Evento> _eventos(DateTime d) {
@@ -95,7 +107,8 @@ class _JurCalendarioScreenState extends State<JurCalendarioScreen> {
     ], valores: {'tribunal': _tribunal});
     if (v == null || !mounted) return;
     _tribunal = '${v['tribunal']}'.trim().toLowerCase();
-    _anoFeriados = 0;
+    _feriadosAno.clear();
+    _feriados = [];
     await _carregar();
   }
 
@@ -289,7 +302,7 @@ class _JurCalendarioScreenState extends State<JurCalendarioScreen> {
   Widget _painelDia({List<Widget> antes = const []}) {
     final eventos = _eventos(_dia);
     return JurLista<_Evento>(
-      carregando: _carregando && _anoFeriados == 0, // so na 1a carga: depois a grade nao some ao trocar de mes
+      carregando: _carregando && _feriadosAno.isEmpty, // so na 1a carga: depois a grade nao some ao trocar de mes
       erro: _erro,
       itens: eventos,
       vazio: 'Nada marcado em ${jurData(_iso(_dia))}. Use "Marcar audiência".',

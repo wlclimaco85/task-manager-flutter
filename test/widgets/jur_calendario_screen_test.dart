@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -28,7 +31,10 @@ class _Falso extends JuridicoService {
     if (falha && caminho == 'audiencias') throw Exception('Seu perfil nao tem acesso ao modulo Advocacia.');
     return switch (caminho) {
       'audiencias' => List.of(audiencias),
-      'calendarios/dias' => feriados,
+      'calendarios/dias' => [
+          for (final f in feriados)
+            if (parametros['ano'] == null || '${f['data']}'.startsWith('${parametros['ano']}')) f
+        ],
       'processos' => [
           {'id': 7, 'numero_cnj': '0012345-86.2023.8.26.0100'}
         ],
@@ -67,6 +73,26 @@ Map<String, dynamic> _audienciaHoje({int id = 5}) => {
       'alerta_ativo': true,
       'faixas_desativadas': <String>[],
     };
+
+
+/// Servico cujas listas de audiencias so respondem quando o teste manda (simula resposta atrasada).
+class _Atrasado extends _Falso {
+  final List<Completer<List<Map<String, dynamic>>>> pendentes = [];
+  final List<Object?> anosPedidos = [];
+
+  @override
+  Future<List<Map<String, dynamic>>> listar(String caminho, [Map<String, dynamic> parametros = const {}]) {
+    if (caminho == 'audiencias') {
+      final c = Completer<List<Map<String, dynamic>>>();
+      pendentes.add(c);
+      return c.future;
+    }
+    if (caminho == 'calendarios/dias') anosPedidos.add(parametros['ano']);
+    return super.listar(caminho, parametros);
+  }
+}
+
+Map<String, dynamic> _comTitulo(String titulo) => {..._audienciaHoje(), 'titulo': titulo};
 
 Future<void> _abrir(WidgetTester t, Widget tela, {Size tamanho = const Size(1280, 900)}) async {
   await t.binding.setSurfaceSize(tamanho);
@@ -193,5 +219,48 @@ void main() {
     expect(desk.hasPermission('create'), isFalse);
     expect(mob.hasPermission('create'), isFalse);
     expect(mob.showFab, isFalse);
+  });
+
+  testWidgets('trocar de mes rapido: resposta atrasada nao sobrescreve a do mes atual', (t) async {
+    final s = _Atrasado();
+    await t.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: JurCalendarioScreen(servico: s))));
+    await t.pump();
+    await t.tap(find.byIcon(Icons.chevron_right).first);
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(s.pendentes.length, 2, reason: 'carga inicial + carga do mes novo');
+    s.pendentes[1].complete([_comTitulo('Do mes atual')]);
+    await t.pumpAndSettle();
+    s.pendentes[0].complete([_comTitulo('Atrasada')]);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Atrasada'), findsNothing);
+    expect(find.textContaining('Do mes atual'), findsOneWidget);
+  });
+
+  testWidgets('carrega feriados do intervalo visivel inteiro (inclui ano vizinho na virada)', (t) async {
+    final s = _Atrasado();
+    await t.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: JurCalendarioScreen(servico: s))));
+    await t.pump();
+    final agora = DateTime.now();
+    final esperados = {DateTime(agora.year, agora.month - 1, 1).year, DateTime(agora.year, agora.month + 2, 0).year};
+    expect(s.anosPedidos.toSet(), esperados);
+    s.pendentes[0].complete([]);
+    await t.pumpAndSettle();
+  });
+
+  test('jurDesktop: celular estreito no navegador usa cartoes; tela larga usa grid desktop', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    expect(jurDesktop(1280), isTrue);
+    expect(jurDesktop(599), isFalse);
+    expect(jurDesktop(), isTrue);
+  });
+
+  test('jurGrid sem forcar variante decide pela largura em tempo de build (Builder)', () {
+    expect(jurGrid(telaNome: 'jur_processos'), isA<Builder>());
   });
 }
