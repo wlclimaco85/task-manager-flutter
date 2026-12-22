@@ -20,6 +20,8 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
   late final JuridicoService _s = widget.servico ?? JuridicoService();
   late bool _kanban = widget.kanban;
   int _versao = 0;
+  int _req = 0;
+  bool _podeDelegar = true;
 
   /// 'eu' = advogado (as minhas e as sem responsavel); 'todos' = escritorio.
   String _de = 'eu';
@@ -36,24 +38,25 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
   }
 
   Future<void> _carregar() async {
-    final de = _de;
+    final req = ++_req;
     setState(() {
       _carregando = true;
       _erro = null;
     });
     try {
-      final tarefas = await _s.listar('tarefas', {'de': de});
-      if (!mounted || de != _de) return;
+      final tarefas = await _s.listar('tarefas', {'de': _de});
+      if (!mounted || req != _req) return;
       setState(() => _tarefas = tarefas);
     } catch (e, pilha) {
       AppLogger.i.warn('Juridico: listar tarefas: $e\n$pilha');
-      if (mounted) setState(() => _erro = jurErro(e));
+      if (mounted && req == _req) setState(() => _erro = jurErro(e));
     }
     try {
       final responsaveis = await _s.listar('tarefas/responsaveis');
       if (mounted) setState(() => _responsaveis = responsaveis);
     } catch (e) {
-      // secretaria nao delega: o servidor nega a lista e o kanban segue sem o "Delegar"
+      // secretaria nao delega: o servidor nega a lista; sem "Delegar" e sem a visao do escritorio
+      if (mounted && '$e'.contains('secretaria')) setState(() => _podeDelegar = false);
       AppLogger.i.warn('Juridico: listar responsaveis: $e');
     }
     if (mounted) setState(() => _carregando = false);
@@ -93,6 +96,7 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
       JurCampo('vencimento', 'Vencimento', tipo: JurTipo.data),
     ]);
     if (dados == null || !mounted) return;
+    if (_advogado != null) dados['responsavel_id'] = _advogado;
     await jurTentar(context, 'criar tarefa', () async {
       await _s.salvar('tarefas', null, dados);
     }, sucesso: 'Tarefa criada.');
@@ -136,7 +140,7 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
               },
             ),
             if (_kanban) ...[
-              SegmentedButton<String>(
+              if (_podeDelegar) SegmentedButton<String>(
                 segments: const [
                   ButtonSegment(value: 'eu', label: Text('Advogado'), icon: Icon(Icons.person)),
                   ButtonSegment(value: 'todos', label: Text('Escritório'), icon: Icon(Icons.groups)),
@@ -236,7 +240,9 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
       ),
     );
     if (!largo) return cartao;
+    // so o arraste horizontal pega o cartao: o vertical continua rolando a coluna no toque
     return Draggable<Map<String, dynamic>>(
+      affinity: Axis.horizontal,
       data: t,
       feedback: SizedBox(width: 260, child: Material(color: Colors.transparent, child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Text('${t['titulo']}'))))),
       childWhenDragging: Opacity(opacity: 0.4, child: cartao),
