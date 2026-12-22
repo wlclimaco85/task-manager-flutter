@@ -1,0 +1,55 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:task_manager_flutter/services/juridico_service.dart';
+import 'package:task_manager_flutter/widgets/juridico/jur_processos_screen.dart';
+
+class _Falso extends JuridicoService {
+  final Map<String, dynamic>? processo;
+  final listados = <String>[];
+  _Falso(this.processo);
+
+  @override
+  Future<Map<String, dynamic>> obter(String caminho, [Map<String, dynamic> parametros = const {}]) async {
+    if (processo == null) throw Exception('Seu perfil nao tem acesso a esta parte do modulo Advocacia.');
+    return processo!;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listar(String caminho, [Map<String, dynamic> parametros = const {}]) async {
+    listados.add(caminho);
+    return [];
+  }
+}
+
+const _base = {'numero_cnj': '0001', 'tribunal': 'tjmg', 'clientes': []};
+
+Future<void> _abrir(WidgetTester t, _Falso s) async {
+  await t.pumpWidget(MaterialApp(home: JurProcessoDetalheScreen(servico: s, processoId: 1)));
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('perfil juridico ve anotacoes, andamentos e prazos', (t) async {
+    final s = _Falso({..._base, 'anotacoes': 'Segredo'});
+    await _abrir(t, s);
+    expect(find.text('Segredo'), findsOneWidget);
+    expect(find.text('Andamentos'), findsOneWidget);
+    expect(find.text('Prazos'), findsOneWidget);
+    expect(s.listados, ['processos/1/movimentacoes']);
+  });
+
+  testWidgets('secretaria nao ve anotacoes nem busca andamentos', (t) async {
+    final s = _Falso(_base);
+    await _abrir(t, s);
+    expect(find.text('Andamentos'), findsNothing);
+    expect(find.text('Prazos'), findsNothing);
+    expect(find.text('Editar anotacoes'), findsNothing);
+    expect(s.listados, isEmpty);
+  });
+
+  testWidgets('servidor nega o acesso: mostra a mensagem', (t) async {
+    await _abrir(t, _Falso(null));
+    expect(find.byKey(const Key('jur_erro')), findsOneWidget);
+    expect(find.textContaining('nao tem acesso'), findsOneWidget);
+  });
+}
