@@ -4,6 +4,7 @@ import '../../widgets/juridico/jur_processos_screen.dart';
 import '../../widgets/juridico/jur_prazos_screen.dart';
 import '../../widgets/juridico/jur_clientes_screen.dart';
 import '../../widgets/juridico/jur_tarefas_screen.dart';
+import '../../widgets/juridico/jur_gestao_screens.dart';
 import '../../widgets/juridico/jur_calendario_screen.dart';
 import '../../widgets/pecuaria/confinamento_screen.dart';
 import '../../widgets/pecuaria/leite_screen.dart';
@@ -705,6 +706,11 @@ class _WindowsBottomNavBarScreenState extends State<WindowsBottomNavBarScreen> {
       const JurCalendarioScreen(), // 243: Calendario forense (Advocacia)
       DynamicGridWindowsScreen<Map<String, dynamic>>(telaNome: 'bar_mesa', hasPermission: _screenPermission(AppScreen.barMesas), fromJson: (j) => j, toJson: (m) => m), // 244: Bar - Mesas
       BarMesasView(hasPermission: _screenPermission(AppScreen.barComandas)), // 245: Bar - Comandas
+      const JurCasosScreen(), // 246: Casos (Advocacia)
+      const JurHonorariosScreen(), // 247: Honorários (Advocacia)
+      const JurDocumentosScreen(), // 248: Documentos Jurídicos (Advocacia)
+      const JurEquipesScreen(), // 249: Equipes (Advocacia)
+      const JurIntimacoesScreen(), // 250: Intimações (Advocacia)
       ];
 
   String get userName {

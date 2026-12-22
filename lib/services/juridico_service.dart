@@ -1,6 +1,11 @@
+import 'dart:async';
+
+import 'package:http/http.dart' as http;
+
 import '../models/network_response.dart';
 import '../utils/api_links.dart';
 import '../utils/app_logger.dart';
+import '../utils/tenant_context.dart';
 import 'network_caller.dart';
 
 /// Modulo Advocacia (`/api/juridico`). [parceiroId] so e informado quando o
@@ -85,6 +90,30 @@ class JuridicoService {
 
   Future<void> excluirSub(String caminho) =>
       _dados(_rede.deleteRequest(_url(caminho)), 'excluir $caminho');
+
+  /// Envia um documento (multipart, limite de 10 MB no servidor). [campos]: titulo, clienteJuridicoId, processoId...
+  Future<void> enviarDocumento(String nome, List<int> bytes, Map<String, String> campos) async {
+    final req = http.MultipartRequest('POST', Uri.parse(_url('documentos')));
+    req.headers.addAll(TenantContext.headers..remove('Content-Type'));
+    req.fields.addAll(campos);
+    req.files.add(http.MultipartFile.fromBytes('arquivo', bytes, filename: nome));
+    try {
+      final resp = await req.send();
+      if (resp.statusCode != 200 && resp.statusCode != 201) {
+        final corpo = await resp.stream.bytesToString();
+        AppLogger.i.warn('Juridico: enviar documento falhou (${resp.statusCode})');
+        throw Exception(corpo.contains('"message"') ? _mensagem(corpo) : falha(NetworkResponse(false, resp.statusCode, null)));
+      }
+    } on http.ClientException catch (e) {
+      AppLogger.i.warn('Juridico: enviar documento sem conexao: $e');
+      throw Exception('Sem conexao com o servidor. Tente novamente.');
+    }
+  }
+
+  static String _mensagem(String corpo) {
+    final m = RegExp(r'"message"\s*:\s*"([^"]*)"').firstMatch(corpo);
+    return m?.group(1) ?? 'Nao foi possivel enviar o documento.';
+  }
 
   Future<Map<String, dynamic>> atualizarAjustes(Map<String, dynamic> corpo) async {
     final dados = await _dados(

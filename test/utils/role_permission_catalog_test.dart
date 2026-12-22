@@ -285,6 +285,11 @@ void main() {
       'jur_clientes',
       'jur_tarefas',
       'jur_calendario',
+      'jur_casos',
+      'jur_honorarios',
+      'jur_documentos',
+      'jur_equipes',
+      'jur_intimacoes',
     ]) {
       expect(telas, contains(id));
     }

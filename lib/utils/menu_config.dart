@@ -1218,6 +1218,31 @@ class MenuConfig {
             label: 'Calendário Forense',
             icon: FontAwesomeIcons.calendarDays,
             screenIndex: 243),
+        MenuItem(
+            id: 'jur_casos',
+            label: 'Casos',
+            icon: FontAwesomeIcons.briefcase,
+            screenIndex: 246),
+        MenuItem(
+            id: 'jur_honorarios',
+            label: 'Honorários',
+            icon: FontAwesomeIcons.sackDollar,
+            screenIndex: 247),
+        MenuItem(
+            id: 'jur_documentos',
+            label: 'Documentos Jurídicos',
+            icon: FontAwesomeIcons.folderOpen,
+            screenIndex: 248),
+        MenuItem(
+            id: 'jur_equipes',
+            label: 'Equipes',
+            icon: FontAwesomeIcons.peopleGroup,
+            screenIndex: 249),
+        MenuItem(
+            id: 'jur_intimacoes',
+            label: 'Intimações',
+            icon: FontAwesomeIcons.envelopeOpenText,
+            screenIndex: 250),
       ],
     ),
     MenuGroup(

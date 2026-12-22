@@ -170,6 +170,11 @@ class PermissionService {
     'jur_clientes': 'jur_clientes',
     'jur_tarefas': 'jur_tarefas',
     'jur_calendario': 'jur_calendario',
+    'jur_casos': 'jur_casos',
+    'jur_honorarios': 'jur_honorarios',
+    'jur_documentos': 'jur_documentos',
+    'jur_equipes': 'jur_equipes',
+    'jur_intimacoes': 'jur_intimacoes',
     // Plataforma low-code: Modulo Java (upload de .jar). Somente MASTER (ver masterOnly nos menus).
     'modulo_java': 'modulo_java',
     'dicionario_dados': 'dicionario_dados',
