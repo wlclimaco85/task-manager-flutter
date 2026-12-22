@@ -179,6 +179,7 @@ import './historico_treino_screen.dart';
 import './query_builder_window_screen.dart';
 import '../../customization/dynamic_grid_dynamic_screen.dart';
 import '../../widgets/bar/bar_mesas_view.dart';
+import '../../customization/dynamic_grid_windows_screen.dart';
 import '../../widgets/dp/dp_dashboard_screen.dart';
 import '../../widgets/importacao_fiscal_automacao_screen.dart';
 import '../../widgets/sessoes_screen.dart';
@@ -702,8 +703,8 @@ class _WindowsBottomNavBarScreenState extends State<WindowsBottomNavBarScreen> {
       const JurClientesScreen(), // 241: Clientes do escritorio (Advocacia)
       const JurTarefasScreen(), // 242: Tarefas (Advocacia)
       const JurCalendarioScreen(), // 243: Calendario forense (Advocacia)
-      DynamicGridDynamicScreen(telaNome: 'bar_mesa', hasPermission: _screenPermission(AppScreen.barMesas)), // 244: Bar - Mesas
-      const BarMesasView(), // 245: Bar - Comandas
+      DynamicGridWindowsScreen<Map<String, dynamic>>(telaNome: 'bar_mesa', hasPermission: _screenPermission(AppScreen.barMesas), fromJson: (j) => j, toJson: (m) => m), // 244: Bar - Mesas
+      BarMesasView(hasPermission: _screenPermission(AppScreen.barComandas)), // 245: Bar - Comandas
       ];
 
   String get userName {
