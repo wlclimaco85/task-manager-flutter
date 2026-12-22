@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:task_manager_flutter/customization/dynamic_grid_dynamic_screen.dart';
 import 'package:task_manager_flutter/services/juridico_service.dart';
 import 'package:task_manager_flutter/widgets/juridico/jur_calendario_screen.dart';
 import 'package:task_manager_flutter/widgets/juridico/jur_clientes_screen.dart';
@@ -64,26 +65,42 @@ void main() {
     expect(find.byKey(const Key('jur_erro')), findsOneWidget);
   });
 
-  testWidgets('Clientes, processos, prazos e tarefas listam registros', (t) async {
-    await _abrir(t, JurClientesScreen(servico: _Falso({'clientes': [{'id': 1, 'nome': 'Maria Silva'}]})));
-    expect(find.text('Maria Silva'), findsOneWidget);
-    await _abrir(t, JurProcessosScreen(servico: _Falso({'processos': [{'id': 1, 'numero_cnj': '0000001-00.2026.8.26.0100', 'tribunal': 'tjsp'}]})));
-    expect(find.text('0000001-00.2026.8.26.0100'), findsOneWidget);
-    await _abrir(t, JurPrazosScreen(servico: _Falso({'prazos': [{'id': 1, 'descricao': 'Recurso', 'situacao': 'aberto'}]})));
-    expect(find.text('Recurso'), findsOneWidget);
-    await _abrir(t, JurTarefasScreen(servico: _Falso({'tarefas': [{'id': 1, 'titulo': 'Ligar ao cliente', 'situacao': 'aberta'}]})));
-    expect(find.text('Ligar ao cliente'), findsOneWidget);
+  testWidgets('Cadastros usam a grid dinamica padrao com o dicionario de dados', (t) async {
+    final telas = <Widget, String>{
+      const JurClientesScreen(): 'jur_cliente',
+      const JurProcessosScreen(): 'jur_processo',
+      const JurPrazosScreen(): 'jur_prazo',
+      const JurTarefasScreen(): 'jur_tarefa',
+    };
+    for (final e in telas.entries) {
+      await _montar(t, e.key);
+      final grid = t.widget<DynamicGridDynamicScreen>(find.byType(DynamicGridDynamicScreen));
+      expect(grid.telaNome, e.value);
+    }
   });
 
-  testWidgets('Telas mostram estado vazio e erro sem travar', (t) async {
-    await _abrir(t, JurClientesScreen(servico: _Falso({})));
-    expect(find.byKey(const Key('jur_vazio')), findsOneWidget);
-    await _abrir(t, JurTarefasScreen(servico: _Falso({}, falha: true)));
-    expect(find.byKey(const Key('jur_erro')), findsOneWidget);
+  testWidgets('Prazos e tarefas expoem os botoes de acao padrao', (t) async {
+    await _montar(t, const JurPrazosScreen());
+    var acoes = t.widget<DynamicGridDynamicScreen>(find.byType(DynamicGridDynamicScreen)).customActions!();
+    expect(acoes.map((a) => a.label), ['Cumprir', 'Adiar']);
+    expect(acoes.first.isVisible!({'situacao': 'aberto'}), isTrue);
+    expect(acoes.first.isVisible!({'situacao': 'cumprido'}), isFalse);
+    await _montar(t, const JurTarefasScreen());
+    acoes = t.widget<DynamicGridDynamicScreen>(find.byType(DynamicGridDynamicScreen)).customActions!();
+    expect(acoes.map((a) => a.label), ['Concluir']);
   });
 
   testWidgets('Calendario abre sem tribunal e nao quebra', (t) async {
     await _abrir(t, JurCalendarioScreen(servico: _Falso({'calendarios/ajustes': {'ajustes': {}}})));
     expect(find.byType(JurCalendarioScreen), findsOneWidget);
   });
+}
+
+/// Grid dinamica anima (spinner) enquanto busca o dicionario: nao da pra pumpAndSettle.
+Future<void> _montar(WidgetTester t, Widget tela) async {
+  await t.binding.setSurfaceSize(const Size(390, 800));
+  addTearDown(() => t.binding.setSurfaceSize(null));
+  await t.pumpWidget(const SizedBox());
+  await t.pumpWidget(MaterialApp(home: Scaffold(body: tela)));
+  await t.pump(const Duration(milliseconds: 100));
 }
