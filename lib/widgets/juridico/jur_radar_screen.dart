@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../customization/dynamic_grid_dynamic_screen.dart';
-import '../../customization/generic_grid/grid_models.dart';
 import '../../services/juridico_service.dart';
 import 'jur_kit.dart';
 
@@ -38,13 +36,12 @@ class _JurRadarScreenState extends State<JurRadarScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => DynamicGridDynamicScreen(
+  Widget build(BuildContext context) => jurGrid(
         key: ValueKey('jur_radar_grid_${_de}_$_versao'),
         telaNome: 'jur_radar',
-        hasPermission: (_) => false, // somente leitura: sem botoes automaticos (so customActions)
+        somenteLeitura: true, // sem botoes automaticos (so as acoes abaixo)
         showAppBar: true,
-        showFab: false,
-        tituloOverride: 'Radar Jurídico',
+        titulo: 'Radar Jurídico',
         extraParams: {'de': _de},
         headerActions: [
           TextButton.icon(
@@ -54,20 +51,20 @@ class _JurRadarScreenState extends State<JurRadarScreen> {
             onPressed: () => setState(() => _de = _de == 'eu' ? 'todos' : 'eu'),
           ),
         ],
-        customActions: () => [
-          CustomAction(
+        acoes: [
+          JurAcaoLinha(
             icon: Icons.check,
             label: 'Cumprir',
             isVisible: (i) => _tem(i, 'cumprir'),
             onPressed: (c, i) => _acao(c, i, 'cumprir'),
           ),
-          CustomAction(
+          JurAcaoLinha(
             icon: Icons.task_alt,
             label: 'Concluir',
             isVisible: (i) => _tem(i, 'concluir'),
             onPressed: (c, i) => _acao(c, i, 'concluir'),
           ),
-          CustomAction(
+          JurAcaoLinha(
             icon: Icons.visibility,
             label: 'Marcar como vista',
             isVisible: (i) => _tem(i, 'marcar_vista'),

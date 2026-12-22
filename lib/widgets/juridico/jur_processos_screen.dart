@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../customization/dynamic_grid_dynamic_screen.dart';
 import '../../services/juridico_service.dart';
 import '../../utils/app_logger.dart';
 import 'jur_kit.dart';
@@ -15,12 +14,10 @@ class JurProcessosScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = servico ?? JuridicoService();
-    return DynamicGridDynamicScreen(
+    return jurGrid(
       key: const ValueKey('jur_processos_grid'),
       telaNome: 'jur_processo',
-      hasPermission: (_) => true,
-      showAppBar: false,
-      detailScreenBuilder: (item) => JurProcessoDetalheScreen(servico: s, processoId: (item['id'] as num).toInt()),
+      detalhe: (item) => JurProcessoDetalheScreen(servico: s, processoId: (item['id'] as num).toInt()),
     );
   }
 }

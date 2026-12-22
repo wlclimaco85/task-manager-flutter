@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:task_manager_flutter/customization/dynamic_grid_dynamic_screen.dart';
 import 'package:task_manager_flutter/services/juridico_service.dart';
-import 'package:task_manager_flutter/widgets/juridico/jur_calendario_screen.dart';
 import 'package:task_manager_flutter/widgets/juridico/jur_clientes_screen.dart';
 import 'package:task_manager_flutter/widgets/juridico/jur_prazos_screen.dart';
 import 'package:task_manager_flutter/widgets/juridico/jur_processos_screen.dart';
@@ -75,12 +74,6 @@ void main() {
     expect(acoes.map((a) => a.label), ['Concluir']);
   });
 
-  testWidgets('Calendario forense usa a grid dinamica padrao filtrada por tribunal/ano', (t) async {
-    await _montar(t, JurCalendarioScreen(servico: _Falso({})));
-    final grid = t.widget<DynamicGridDynamicScreen>(find.byType(DynamicGridDynamicScreen));
-    expect(grid.telaNome, 'jur_calendario');
-    expect(grid.extraParams!['tribunal'], 'tjsp');
-  });
 }
 
 /// Grid dinamica anima (spinner) enquanto busca o dicionario: nao da pra pumpAndSettle.

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../customization/dynamic_grid_dynamic_screen.dart';
-import '../../customization/generic_grid/grid_models.dart';
 import '../../services/juridico_service.dart';
 import 'jur_kit.dart';
 
@@ -26,13 +24,11 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => DynamicGridDynamicScreen(
+  Widget build(BuildContext context) => jurGrid(
         key: ValueKey('jur_tarefas_grid_$_versao'),
         telaNome: 'jur_tarefa',
-        hasPermission: (_) => true,
-        showAppBar: false,
-        customActions: () => [
-          CustomAction(
+        acoes: [
+          JurAcaoLinha(
             icon: Icons.check,
             label: 'Concluir',
             isVisible: (t) => t['situacao'] != 'concluida',

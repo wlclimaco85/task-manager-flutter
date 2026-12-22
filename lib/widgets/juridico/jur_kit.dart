@@ -1,11 +1,92 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 
+import '../../customization/dynamic_grid_dynamic_screen.dart' as mobile;
+import '../../customization/dynamic_grid_windows_screen.dart' as desktop;
+import '../../customization/generic_grid/grid_models.dart' as mobile_models;
 import '../../utils/app_logger.dart';
+import '../generic_grid_windows_screen.dart' as desktop_grid;
 
-/// Kit das telas do modulo Advocacia: coluna unica (igual em Web, Windows e
-/// Mobile), alvos de toque >= 44px, so cores do tema do app.
+/// Kit das telas do modulo Advocacia. Web e Windows usam a grid padrao desktop
+/// (DynamicGridWindowsScreen); Mobile usa a grid em cartoes (coluna unica, alvos
+/// de toque >= 44px). So cores do tema do app.
 
-enum JurTipo { texto, data, numero, booleano, opcao, multilinha }
+/// Web e Windows (tela larga) x Mobile nativo.
+bool jurDesktop() =>
+    kIsWeb ||
+    const {TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS}.contains(defaultTargetPlatform);
+
+/// Acao por registro, independente da variante de grid (desktop ou mobile).
+class JurAcaoLinha {
+  final IconData icon;
+  final String label;
+  final bool Function(Map<String, dynamic>)? isVisible;
+  final void Function(BuildContext, Map<String, dynamic>) onPressed;
+  const JurAcaoLinha({required this.icon, required this.label, required this.onPressed, this.isVisible});
+}
+
+/// Grid dinamica padrao do modulo na variante certa da plataforma. [desktop] forca a variante (testes).
+Widget jurGrid({
+  Key? key,
+  required String telaNome,
+  bool somenteLeitura = false,
+  bool showAppBar = false,
+  String? titulo,
+  Map<String, dynamic>? extraParams,
+  Map<String, dynamic>? additionalFormData,
+  List<Widget>? headerActions,
+  List<JurAcaoLinha> acoes = const [],
+  Widget Function(Map<String, dynamic>)? detalhe,
+  bool? desktop,
+}) {
+  if (desktop ?? jurDesktop()) {
+    return _jurDesktopGrid(key, telaNome, somenteLeitura, showAppBar, titulo, extraParams, additionalFormData, headerActions, acoes, detalhe);
+  }
+  return mobile.DynamicGridDynamicScreen(
+    key: key,
+    telaNome: telaNome,
+    hasPermission: (_) => !somenteLeitura,
+    showAppBar: showAppBar,
+    showFab: !somenteLeitura,
+    tituloOverride: titulo,
+    extraParams: extraParams,
+    additionalFormData: additionalFormData,
+    headerActions: headerActions,
+    detailScreenBuilder: detalhe,
+    customActions: acoes.isEmpty
+        ? null
+        : () => [
+              for (final a in acoes)
+                mobile_models.CustomAction(icon: a.icon, label: a.label, isVisible: a.isVisible, onPressed: a.onPressed)
+            ],
+  );
+}
+
+Widget _jurDesktopGrid(Key? key, String telaNome, bool somenteLeitura, bool showAppBar, String? titulo, Map<String, dynamic>? extraParams,
+    Map<String, dynamic>? additionalFormData, List<Widget>? headerActions, List<JurAcaoLinha> acoes, Widget Function(Map<String, dynamic>)? detalhe) {
+  return desktop.DynamicGridWindowsScreen<Map<String, dynamic>>(
+    key: key,
+    telaNome: telaNome,
+    hasPermission: (_) => !somenteLeitura,
+    fromJson: (j) => j,
+    toJson: (m) => m,
+    showAppBar: showAppBar,
+    tituloOverride: titulo,
+    extraParams: extraParams,
+    additionalFormData: additionalFormData,
+    headerActions: headerActions,
+    detailScreenBuilder: detalhe,
+    customActions: acoes.isEmpty
+        ? null
+        : () => [
+              for (final a in acoes)
+                desktop_grid.CustomAction<Map<String, dynamic>>(
+                    icon: a.icon, label: a.label, isVisible: a.isVisible, onPressed: a.onPressed)
+            ],
+  );
+}
+
+enum JurTipo { texto, data, hora, numero, booleano, opcao, multilinha }
 
 class JurCampo {
   final String chave;
@@ -114,6 +195,16 @@ class _FormularioJurState extends State<_FormularioJur> {
     }
   }
 
+  Future<void> _escolherHora(JurCampo c) async {
+    final partes = _ctrl[c.chave]!.text.split(':');
+    final atual = TimeOfDay(
+        hour: int.tryParse(partes.first) ?? 9, minute: partes.length > 1 ? int.tryParse(partes[1]) ?? 0 : 0);
+    final h = await showTimePicker(context: context, initialTime: atual);
+    if (h != null) {
+      _ctrl[c.chave]!.text = '${h.hour.toString().padLeft(2, '0')}:${h.minute.toString().padLeft(2, '0')}';
+    }
+  }
+
   void _confirmar() {
     if (!_chave.currentState!.validate()) return;
     final saida = <String, dynamic>{};
@@ -177,6 +268,7 @@ class _FormularioJurState extends State<_FormularioJur> {
       case JurTipo.opcao:
         return DropdownButtonFormField<String>(
             key: Key('jur_campo_${c.chave}'),
+            isExpanded: true,
             value: _escolha[c.chave],
             decoration: InputDecoration(labelText: rotulo),
             items: [for (final o in c.opcoes) DropdownMenuItem(value: o, child: Text(o))],
@@ -191,6 +283,14 @@ class _FormularioJurState extends State<_FormularioJur> {
                 labelText: '$rotulo (AAAA-MM-DD)', suffixIcon: const Icon(Icons.event)),
             validator: obrig,
             onTap: () => _escolherData(c));
+      case JurTipo.hora:
+        return TextFormField(
+            key: Key('jur_campo_${c.chave}'),
+            controller: _ctrl[c.chave],
+            readOnly: true,
+            decoration: InputDecoration(labelText: '$rotulo (HH:mm)', suffixIcon: const Icon(Icons.schedule)),
+            validator: obrig,
+            onTap: () => _escolherHora(c));
       default:
         return TextFormField(
             key: Key('jur_campo_${c.chave}'),

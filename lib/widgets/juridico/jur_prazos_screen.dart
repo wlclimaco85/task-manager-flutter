@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../customization/dynamic_grid_dynamic_screen.dart';
-import '../../customization/generic_grid/grid_models.dart';
 import '../../services/juridico_service.dart';
 import 'jur_kit.dart';
 
@@ -40,21 +38,19 @@ class _JurPrazosScreenState extends State<JurPrazosScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => DynamicGridDynamicScreen(
+  Widget build(BuildContext context) => jurGrid(
         key: ValueKey('jur_prazos_grid_${widget.processoId}_$_versao'),
         telaNome: 'jur_prazo',
-        hasPermission: (_) => true,
-        showAppBar: false,
         extraParams: widget.processoId == null ? null : {'processoId': widget.processoId},
         additionalFormData: widget.processoId == null ? null : {'processo_id': widget.processoId},
-        customActions: () => [
-          CustomAction(
+        acoes: [
+          JurAcaoLinha(
             icon: Icons.check,
             label: 'Cumprir',
             isVisible: (z) => z['situacao'] == 'aberto',
             onPressed: _cumprir,
           ),
-          CustomAction(
+          JurAcaoLinha(
             icon: Icons.update,
             label: 'Adiar',
             isVisible: (z) => z['situacao'] == 'aberto',
