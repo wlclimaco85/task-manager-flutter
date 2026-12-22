@@ -81,7 +81,7 @@ class JuridicoService {
   Future<Map<String, dynamic>> agir(String caminho,
       [Map<String, dynamic> corpo = const {}]) async {
     final dados =
-        await _dados(_rede.postRequest(_url(caminho), corpo), 'agir $caminho');
+        await _dados(_rede.postRequest(_url(caminho), Map<String, dynamic>.from(corpo)), 'agir $caminho'); // copia: o default const {} e imutavel e o tenant injeta campos no corpo
     return dados is Map ? Map<String, dynamic>.from(dados) : {};
   }
 
