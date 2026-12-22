@@ -49,6 +49,29 @@ List<Map<String, Object>>? lerUsoProprio(String texto) {
   return notas;
 }
 
+const erroFormatoAjustesIpi = 'Um ajuste por linha: débito ou crédito; código de 3 dígitos; valor; descrição.';
+
+/// Ajustes de IPI (E530). Texto vazio vira lista vazia; linha errada devolve null.
+List<Map<String, Object>>? lerAjustesIpi(String texto) {
+  final ajustes = <Map<String, Object>>[];
+  for (final linha in texto.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty)) {
+    final partes = linha.split(';').map((p) => p.trim()).toList();
+    if (partes.length != 4) return null;
+    final tipo = partes[0].toLowerCase().replaceAll('é', 'e');
+    final valor = RegExp(r'^(\d{1,3}(\.\d{3})*|\d+)(,\d{1,2})?$').hasMatch(partes[2])
+        ? num.parse(partes[2].replaceAll('.', '').replaceAll(',', '.'))
+        : 0;
+    if ((tipo != 'debito' && tipo != 'credito') ||
+        !RegExp(r'^\d{3}$').hasMatch(partes[1]) ||
+        valor <= 0 ||
+        partes[3].isEmpty) {
+      return null;
+    }
+    ajustes.add({'credito': tipo == 'credito', 'codigo': partes[1], 'valor': valor, 'descricao': partes[3]});
+  }
+  return ajustes;
+}
+
 /// Prévia da EFD ICMS/IPI (SPED Fiscal) de um cliente, com as notas que ele emitiu.
 class SpedFiscalScreen extends StatefulWidget {
   /// true quando a tela é aberta pelo menu do celular.
@@ -97,6 +120,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   bool _confirmaCredito = false;
   final _usoProprio = TextEditingController();
   final _ajusteDifal = TextEditingController();
+  final _ajustesIpi = TextEditingController();
   /// Canceladas que o usuário declarou ter conferido na SEFAZ. Vale só para o formulário atual.
   final Set<String> _confirmadas = {};
   bool _conferiu = false;
@@ -129,7 +153,8 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
   void dispose() {
     for (final c in [
       _competencia, _saldo, _vencimento, _codigoReceita, _nome, _cpf, _crc, _email, _municipio, _escritorio,
-      _textoCliente, _classificacao, _saldoIpi, _inscricoesSt, _usoProprio, _ajusteDifal
+      _textoCliente, _classificacao, _saldoIpi, _inscricoesSt, _usoProprio, _ajusteDifal,
+      _ajustesIpi
     ]) {
       c.dispose();
     }
@@ -297,6 +322,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
         'classificacaoIndustrial': _industria ? _classificacao.text.trim() : null,
         'saldoCredorIpiAnterior': _industria ? _valorEmReais(_saldoIpi.text) : null,
         'inscricoesSt': lerInscricoesSt(_inscricoesSt.text),
+        'ajustesIpi': _industria ? lerAjustesIpi(_ajustesIpi.text) : const [],
         'incluirCompras': _incluirCompras,
         'confirmaCreditoCompras': _incluirCompras && _confirmaCredito,
         'comprasUsoProprio': _incluirCompras ? lerUsoProprio(_usoProprio.text) : const [],
@@ -438,6 +464,7 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
                 // Notas e código do E111 são do cliente (e do estado dele).
                 _usoProprio.clear();
                 _ajusteDifal.clear();
+                _ajustesIpi.clear();
                 campo.didChange(id);
                 _mudou();
                 _carregarInscricoes(id);
@@ -497,6 +524,13 @@ class _SpedFiscalScreenState extends State<SpedFiscalScreen> {
                   teclado: const TextInputType.numberWithOptions(decimal: true),
                   validar: (t) => _valorEmReais(t) == null ? 'Informe um valor como 1.234,56.' : null),
             ]),
+          if (_industria) ...[
+            _campo(_ajustesIpi, 'Ajustes de IPI (opcional): débito ou crédito; código; valor; descrição',
+                linhas: 3,
+                teclado: TextInputType.multiline,
+                validar: (t) => lerAjustesIpi(t) == null ? erroFormatoAjustesIpi : null),
+            const SizedBox(height: 12),
+          ],
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,

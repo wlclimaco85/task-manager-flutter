@@ -244,6 +244,17 @@ void main() {
     expect(lerUsoProprio('$chave; revenda; 1'), isNull);
   });
 
+  test('ajustes de IPI: lê débito e crédito e recusa linha errada', () {
+    expect(lerAjustesIpi('débito; 001; 1.234,50; Estorno\nCredito; 101; 2; Outros'), [
+      {'credito': false, 'codigo': '001', 'valor': 1234.5, 'descricao': 'Estorno'},
+      {'credito': true, 'codigo': '101', 'valor': 2, 'descricao': 'Outros'},
+    ]);
+    expect(lerAjustesIpi(''), isEmpty);
+    expect(lerAjustesIpi('debito; 1; 2; x'), isNull);
+    expect(lerAjustesIpi('debito; 001; 0; x'), isNull);
+    expect(lerAjustesIpi('debito; 001; 2;'), isNull);
+  });
+
   testWidgets('com pendências não oferece download, em tela de celular', (tester) async {
     await abrir(tester, (metodo, url, corpo) async {
       if (metodo == 'GET') return _json(clientes);
