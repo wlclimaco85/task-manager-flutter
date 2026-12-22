@@ -54,7 +54,7 @@ void main() {
       const JurClientesScreen(): 'jur_cliente',
       const JurProcessosScreen(): 'jur_processo',
       const JurPrazosScreen(): 'jur_prazo',
-      const JurTarefasScreen(): 'jur_tarefa',
+      const JurTarefasScreen(kanban: false): 'jur_tarefa',
     };
     for (final e in telas.entries) {
       await _montar(t, e.key);
@@ -69,7 +69,7 @@ void main() {
     expect(acoes.map((a) => a.label), ['Cumprir', 'Adiar']);
     expect(acoes.first.isVisible!({'situacao': 'aberto'}), isTrue);
     expect(acoes.first.isVisible!({'situacao': 'cumprido'}), isFalse);
-    await _montar(t, const JurTarefasScreen());
+    await _montar(t, const JurTarefasScreen(kanban: false));
     acoes = t.widget<DynamicGridDynamicScreen>(find.byType(DynamicGridDynamicScreen)).customActions!();
     expect(acoes.map((a) => a.label), ['Concluir']);
   });
