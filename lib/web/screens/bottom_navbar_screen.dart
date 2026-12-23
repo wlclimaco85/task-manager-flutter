@@ -4,6 +4,7 @@ import '../../widgets/juridico/jur_processos_screen.dart';
 import '../../widgets/juridico/jur_prazos_screen.dart';
 import '../../widgets/juridico/jur_tarefas_screen.dart';
 import '../../widgets/juridico/jur_gestao_screens.dart';
+import '../../widgets/juridico/jur_portal_screen.dart';
 import '../../widgets/juridico/jur_calendario_screen.dart';
 import '../../widgets/pecuaria/confinamento_screen.dart';
 import '../../widgets/pecuaria/leite_screen.dart';
@@ -735,6 +736,7 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
       const JurDocumentosScreen(), // 248: Documentos Jurídicos (Advocacia)
       const JurEquipesScreen(), // 249: Equipes (Advocacia)
       const JurIntimacoesScreen(), // 250: Intimações (Advocacia)
+      const JurPortalScreen(), // 251: Portal do cliente (Advocacia)
     ];
   }
 

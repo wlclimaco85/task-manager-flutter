@@ -1266,6 +1266,11 @@ class MenuConfig {
 
   static const List<MenuItem> loose = [
     MenuItem(
+        id: 'jur_portal',
+        label: 'Meus Processos',
+        icon: FontAwesomeIcons.scaleBalanced,
+        screenIndex: 251),
+    MenuItem(
         id: 'dashboard',
         label: 'Dashboard',
         icon: FontAwesomeIcons.chartBar,

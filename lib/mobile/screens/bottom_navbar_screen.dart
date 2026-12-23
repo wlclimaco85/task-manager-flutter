@@ -4,6 +4,7 @@ import '../../widgets/juridico/jur_processos_screen.dart';
 import '../../widgets/juridico/jur_prazos_screen.dart';
 import '../../widgets/juridico/jur_tarefas_screen.dart';
 import '../../widgets/juridico/jur_gestao_screens.dart';
+import '../../widgets/juridico/jur_portal_screen.dart';
 import '../../widgets/juridico/jur_calendario_screen.dart';
 import '../../widgets/pecuaria/confinamento_screen.dart';
 import '../../widgets/pecuaria/leite_screen.dart';
@@ -399,6 +400,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Equipes': (menuId: 'jur_equipes', appScreen: AppScreen.jurEquipes),
     'Intimações': (menuId: 'jur_intimacoes', appScreen: AppScreen.jurIntimacoes),
     'Honorários': (menuId: 'jur_honorarios', appScreen: AppScreen.jurHonorarios),
+    'Meus Processos': (menuId: 'jur_portal', appScreen: AppScreen.jurPortal),
     'Confinamento': (menuId: 'pecuaria_confinamento', appScreen: null),
     'Pecuária Leiteira': (menuId: 'pecuaria_leite', appScreen: null),
     'Construtor de Planilhas': (menuId: 'construtor_planilhas', appScreen: null),
@@ -2579,6 +2581,9 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         break;
       case 'Intimações':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Intimações')), body: const SafeArea(child: JurIntimacoesScreen()))));
+        break;
+      case 'Meus Processos':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Meus Processos')), body: const SafeArea(child: JurPortalScreen()))));
         break;
       case 'Honorários':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Honorários')), body: const SafeArea(child: JurHonorariosScreen()))));
