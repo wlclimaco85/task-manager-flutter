@@ -301,6 +301,14 @@ void main() {
     }
   });
 
+  test('catalogo de permissoes mostra as telas novas do Bar (caixa, KDS, pracas, cardapio)', () {
+    final telas = RolePermissionCatalog.groups(query: 'bar')
+        .expand((g) => g.entries)
+        .map((t) => t.telaNome)
+        .toSet();
+    expect(telas, containsAll(['bar_caixa', 'bar_kds', 'bar_praca', 'bar_cardapio']));
+  });
+
   test('catalogo de permissoes mostra as telas de Pecuaria', () {
     final ids = RolePermissionCatalog.groups(query: 'pecu')
         .expand((grupo) => grupo.entries)
