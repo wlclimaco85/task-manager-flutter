@@ -1233,6 +1233,11 @@ class MenuConfig {
             label: 'Intimações',
             icon: FontAwesomeIcons.envelopeOpenText,
             screenIndex: 250),
+        MenuItem(
+            id: 'jur_honorarios',
+            label: 'Honorários',
+            icon: FontAwesomeIcons.sackDollar,
+            screenIndex: 247),
       ],
     ),
     MenuGroup(

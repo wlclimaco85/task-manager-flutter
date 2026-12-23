@@ -398,6 +398,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Documentos Jurídicos': (menuId: 'jur_documentos', appScreen: AppScreen.jurDocumentos),
     'Equipes': (menuId: 'jur_equipes', appScreen: AppScreen.jurEquipes),
     'Intimações': (menuId: 'jur_intimacoes', appScreen: AppScreen.jurIntimacoes),
+    'Honorários': (menuId: 'jur_honorarios', appScreen: AppScreen.jurHonorarios),
     'Confinamento': (menuId: 'pecuaria_confinamento', appScreen: null),
     'Pecuária Leiteira': (menuId: 'pecuaria_leite', appScreen: null),
     'Construtor de Planilhas': (menuId: 'construtor_planilhas', appScreen: null),
@@ -476,6 +477,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'jur_documentos': 'Advocacia',
     'jur_equipes': 'Advocacia',
     'jur_intimacoes': 'Advocacia',
+    'jur_honorarios': 'Advocacia',
     'bar_mesas': 'Bar e Restaurante',
     'bar_comandas': 'Bar e Restaurante',
     'nfe_serie': 'Notas Fiscais',
@@ -2577,6 +2579,9 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         break;
       case 'Intimações':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Intimações')), body: const SafeArea(child: JurIntimacoesScreen()))));
+        break;
+      case 'Honorários':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Honorários')), body: const SafeArea(child: JurHonorariosScreen()))));
         break;
       case 'Tarefas':
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Tarefas')), body: const SafeArea(child: JurTarefasScreen()))));

@@ -20,6 +20,7 @@ void main() {
       const JurEquipesScreen(): 'jur_equipe',
       const JurIntimacoesScreen(): 'jur_intimacao',
       const JurDocumentosScreen(): 'jur_documento',
+      const JurHonorariosScreen(): 'jur_honorario',
     };
     for (final e in telas.entries) {
       expect((await _montar(t, e.key)).telaNome, e.value);

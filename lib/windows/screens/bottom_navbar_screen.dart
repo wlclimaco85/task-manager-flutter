@@ -706,7 +706,7 @@ class _WindowsBottomNavBarScreenState extends State<WindowsBottomNavBarScreen> {
       DynamicGridWindowsScreen<Map<String, dynamic>>(telaNome: 'bar_mesa', hasPermission: _screenPermission(AppScreen.barMesas), fromJson: (j) => j, toJson: (m) => m), // 244: Bar - Mesas
       BarMesasView(hasPermission: _screenPermission(AppScreen.barComandas)), // 245: Bar - Comandas
       const JurCasosScreen(), // 246: Casos (Advocacia)
-      const SizedBox.shrink(), // 247: (removida) Honorarios = Contas a Pagar
+      const JurHonorariosScreen(), // 247: Honorários (Advocacia)
       const JurDocumentosScreen(), // 248: Documentos Jurídicos (Advocacia)
       const JurEquipesScreen(), // 249: Equipes (Advocacia)
       const JurIntimacoesScreen(), // 250: Intimações (Advocacia)
