@@ -15,4 +15,11 @@ void main() {
       expect(RegExp("_MoreMenuAction\\([^\\n]*,\\s*$t\\)|_ModuloGroup\\(\\s*$t,").hasMatch(src), isTrue, reason: t);
     }
   });
+
+  test('inicio sem calendario financeiro nao mostra erro de permissao: usa o forense ou orientacao', () {
+    final src = File('lib/mobile/screens/bottom_navbar_screen.dart').readAsStringSync();
+    expect(src.contains('Calendário indisponível'), isFalse);
+    expect(src.contains('sec.canView(AppScreen.jurCalendario)'), isTrue);
+    expect(src.contains('_buildInicioSemCalendario()'), isTrue);
+  });
 }

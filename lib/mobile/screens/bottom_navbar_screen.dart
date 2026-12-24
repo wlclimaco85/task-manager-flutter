@@ -964,7 +964,9 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     items.add(
       sec.canView(AppScreen.calendario)
           ? const CalendarScreen(key: ValueKey('inicio_calendario'))
-          : _buildGatedPlaceholder('Calendário indisponível'),
+          : sec.canView(AppScreen.jurCalendario)
+              ? const JurCalendarioScreen(key: ValueKey('inicio_calendario_forense'))
+              : _buildInicioSemCalendario(),
     );
 
     // 2. Chat (gateado)
@@ -1008,6 +1010,25 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
   }
 
   /// Placeholder para slots sem permissão (evita IndexedStack quebrar e tela totalmente em branco).
+  /// Inicio para quem nao tem o calendario financeiro nem o forense: sem aviso de erro, so orientacao.
+  Widget _buildInicioSemCalendario() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.home_outlined, size: 48, color: Colors.grey.shade500),
+            const SizedBox(height: 16),
+            const Text('Bem-vindo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            const Text('Use o menu Mais para acessar as suas telas.', textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildGatedPlaceholder(String msg) {
     return Center(
       child: Padding(
