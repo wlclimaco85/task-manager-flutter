@@ -10,7 +10,7 @@ void main() {
     for (final t in [
       "'Bar e Restaurante'", "'Mesas'", "'Comandas'", "'Advocacia'", "'Radar Jurídico'",
       "'Processos'", "'Prazos'", "'Tarefas'", "'Calendário Forense'", "'Casos'",
-      "'Documentos Jurídicos'", "'Equipes'", "'Intimações'",
+      "'Documentos Jurídicos'", "'Equipes'", "'Intimações'", "'Honorários'", "'Meus Processos'",
     ]) {
       expect(RegExp("_MoreMenuAction\\([^\\n]*,\\s*$t\\)|_ModuloGroup\\(\\s*$t,").hasMatch(src), isTrue, reason: t);
     }

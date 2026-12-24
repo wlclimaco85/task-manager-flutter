@@ -3105,6 +3105,8 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
           _MoreMenuAction(Icons.description, 'Documentos Jurídicos'),
           _MoreMenuAction(Icons.groups, 'Equipes'),
           _MoreMenuAction(Icons.notifications_active, 'Intimações'),
+          _MoreMenuAction(Icons.payments, 'Honorários'),
+          _MoreMenuAction(Icons.work_outline, 'Meus Processos'),
         ],
       ),
       _ModuloGroup(
