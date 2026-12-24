@@ -1,9 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/juridico_service.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/file_saver_compat.dart';
 import 'jur_kit.dart';
+
+export 'jur_honorarios_screen.dart';
 
 /// Telas de gestao do escritorio (Advocacia): casos, documentos, equipes e intimacoes.
 /// Todas usam a grid/form dinamicos padrao (dicionario de dados) via [jurGrid]; so as acoes sao daqui.
@@ -111,14 +116,34 @@ class _JurDocumentosScreenState extends State<JurDocumentosScreen> {
     final v = await jurFormulario(ctx, 'Enviar documento', [
       JurCampo('titulo', 'Titulo', obrigatorio: true, inicial: arq.name),
       const JurCampo('clienteJuridicoId', 'Codigo do cliente', tipo: JurTipo.numero),
+      const JurCampo('processoId', 'Codigo do processo', tipo: JurTipo.numero),
     ]);
     if (v == null || !ctx.mounted) return;
     final ok = await jurTentar(ctx, 'enviar documento', () async {
       await _s.enviarDocumento(arq.name, arq.bytes!, {
         'titulo': '${v['titulo']}',
         if (v['clienteJuridicoId'] != null) 'clienteJuridicoId': '${v['clienteJuridicoId']}',
+        if (v['processoId'] != null) 'processoId': '${v['processoId']}',
       });
     }, sucesso: 'Documento enviado.');
+    if (ok && mounted) setState(() => _versao++);
+  }
+
+  Future<void> _baixar(BuildContext ctx, Map<String, dynamic> d) async {
+    final ok = await jurTentar(ctx, 'baixar documento', () async {
+      final bytes = await _s.baixarDocumento((d['id'] as num).toInt());
+      await FileSaver.instance.saveFile(name: '${d['nome_arquivo'] ?? 'documento'}', bytes: Uint8List.fromList(bytes));
+    }, sucesso: 'Download concluido.');
+    if (!ok) AppLogger.i.warn('Juridico: download do documento ${d['id']} nao concluiu');
+  }
+
+  Future<void> _substituir(BuildContext ctx, Map<String, dynamic> d) async {
+    final sel = await FilePicker.pickFiles(withData: true);
+    final arq = sel?.files.single;
+    if (arq == null || arq.bytes == null || !ctx.mounted) return;
+    final ok = await jurTentar(ctx, 'substituir arquivo', () async {
+      await _s.substituirDocumento((d['id'] as num).toInt(), arq.name, arq.bytes!);
+    }, sucesso: 'Arquivo substituido (nova versao).');
     if (ok && mounted) setState(() => _versao++);
   }
 
@@ -126,82 +151,20 @@ class _JurDocumentosScreenState extends State<JurDocumentosScreen> {
   Widget build(BuildContext context) => jurGrid(
         key: ValueKey('jur_documentos_grid_$_versao'),
         telaNome: 'jur_documento',
+        acoes: [
+          JurAcaoLinha(icon: Icons.download_outlined, label: 'Baixar arquivo', onPressed: _baixar),
+          JurAcaoLinha(
+            icon: Icons.upload_file,
+            label: 'Substituir arquivo',
+            isVisible: (d) => d['assinado'] != true && d['documento_pai_id'] == null,
+            onPressed: _substituir,
+          ),
+        ],
         headerActions: [
           TextButton.icon(
             onPressed: _enviar,
             icon: const Icon(Icons.upload_file),
             label: const Text('Enviar arquivo'),
-          ),
-        ],
-      );
-}
-
-/// Honorarios: contrato (`jur_honorario`) cujas parcelas viram contas a receber no financeiro. Acoes: ver parcelas e cancelar.
-class JurHonorariosScreen extends StatefulWidget {
-  final JuridicoService? servico;
-  const JurHonorariosScreen({super.key, this.servico});
-
-  @override
-  State<JurHonorariosScreen> createState() => _JurHonorariosScreenState();
-}
-
-class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
-  late final JuridicoService _s = widget.servico ?? JuridicoService();
-  int _versao = 0;
-
-  Future<void> _parcelas(BuildContext ctx, Map<String, dynamic> h) async {
-    List<Map<String, dynamic>> itens = [];
-    try {
-      itens = await _s.listar('honorarios/${h['id']}/parcelas');
-    } catch (e, pilha) {
-      AppLogger.i.warn('Juridico: parcelas do honorario ${h['id']}: $e\n$pilha');
-      if (ctx.mounted) {
-        ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Não foi possível carregar as parcelas.')));
-      }
-      return;
-    }
-    if (!ctx.mounted) return;
-    const status = {0: 'Aberta', 1: 'Paga', 2: 'Cancelada', 3: 'Parcial'};
-    await showDialog<void>(
-      context: ctx,
-      builder: (_) => AlertDialog(
-        title: const Text('Parcelas (Contas a Receber)'),
-        content: SizedBox(
-          width: 420,
-          child: itens.isEmpty
-              ? const Text('Sem parcelas geradas.')
-              : ListView(shrinkWrap: true, children: [
-                  for (final p in itens)
-                    ListTile(
-                      minVerticalPadding: 12,
-                      title: Text('${p['numero']}ª · R\$ ${p['valor']}'),
-                      subtitle: Text('Vence ${p['data_vencimento']} · ${status[p['status']] ?? p['status']}'),
-                    ),
-                ]),
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar'))],
-      ),
-    );
-  }
-
-  Future<void> _cancelar(BuildContext ctx, Map<String, dynamic> h) async {
-    final ok = await jurTentar(ctx, 'cancelar honorario', () async {
-      await _s.agir('honorarios/${h['id']}/cancelar');
-    }, sucesso: 'Honorário cancelado.');
-    if (ok && mounted) setState(() => _versao++);
-  }
-
-  @override
-  Widget build(BuildContext context) => jurGrid(
-        key: ValueKey('jur_honorarios_grid_$_versao'),
-        telaNome: 'jur_honorario',
-        acoes: [
-          JurAcaoLinha(icon: Icons.receipt_long_outlined, label: 'Ver parcelas', onPressed: _parcelas),
-          JurAcaoLinha(
-            icon: Icons.block_outlined,
-            label: 'Cancelar',
-            isVisible: (h) => h['situacao'] == 'aberto',
-            onPressed: _cancelar,
           ),
         ],
       );

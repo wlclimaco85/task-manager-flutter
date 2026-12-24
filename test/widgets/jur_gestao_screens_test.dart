@@ -20,7 +20,6 @@ void main() {
       const JurEquipesScreen(): 'jur_equipe',
       const JurIntimacoesScreen(): 'jur_intimacao',
       const JurDocumentosScreen(): 'jur_documento',
-      const JurHonorariosScreen(): 'jur_honorario',
     };
     for (final e in telas.entries) {
       expect((await _montar(t, e.key)).telaNome, e.value);
@@ -39,6 +38,16 @@ void main() {
     final grid = await _montar(t, const JurDocumentosScreen());
     expect(grid.headerActions, isNotNull);
     expect(grid.headerActions!.length, 1);
+  });
+
+  testWidgets('Documentos: baixar sempre, substituir so se nao assinado nem adendo', (t) async {
+    final grid = await _montar(t, const JurDocumentosScreen());
+    final acoes = grid.customActions!();
+    expect(acoes.map((a) => a.label), ['Baixar arquivo', 'Substituir arquivo']);
+    final substituir = acoes.last.isVisible!;
+    expect(substituir({'assinado': false, 'documento_pai_id': null}), isTrue);
+    expect(substituir({'assinado': true, 'documento_pai_id': null}), isFalse);
+    expect(substituir({'assinado': false, 'documento_pai_id': 7}), isFalse);
   });
 
   testWidgets('Intimacoes tem botao Novo no cabecalho', (t) async {

@@ -110,6 +110,39 @@ class JuridicoService {
     }
   }
 
+  /// Troca o arquivo de um documento (nova versao; assinado/adendo o servidor recusa).
+  Future<void> substituirDocumento(int id, String nome, List<int> bytes) async {
+    final req = http.MultipartRequest('PUT', Uri.parse(_url('documentos/$id/arquivo')));
+    req.headers.addAll(TenantContext.headers..remove('Content-Type'));
+    req.files.add(http.MultipartFile.fromBytes('arquivo', bytes, filename: nome));
+    try {
+      final resp = await req.send();
+      if (resp.statusCode != 200 && resp.statusCode != 201) {
+        final corpo = await resp.stream.bytesToString();
+        AppLogger.i.warn('Juridico: substituir documento falhou (${resp.statusCode})');
+        throw Exception(corpo.contains('"message"') ? _mensagem(corpo) : falha(NetworkResponse(false, resp.statusCode, null)));
+      }
+    } on http.ClientException catch (e) {
+      AppLogger.i.warn('Juridico: substituir documento sem conexao: $e');
+      throw Exception('Sem conexao com o servidor. Tente novamente.');
+    }
+  }
+
+  /// Baixa o arquivo do documento (autenticado, escopo do escritorio).
+  Future<List<int>> baixarDocumento(int id) async {
+    try {
+      final resp = await http.get(Uri.parse(_url('documentos/$id/arquivo')), headers: TenantContext.headers);
+      if (resp.statusCode != 200) {
+        AppLogger.i.warn('Juridico: baixar documento falhou (${resp.statusCode})');
+        throw Exception(falha(NetworkResponse(false, resp.statusCode, null)));
+      }
+      return resp.bodyBytes;
+    } on http.ClientException catch (e) {
+      AppLogger.i.warn('Juridico: baixar documento sem conexao: $e');
+      throw Exception('Sem conexao com o servidor. Tente novamente.');
+    }
+  }
+
   static String _mensagem(String corpo) {
     final m = RegExp(r'"message"\s*:\s*"([^"]*)"').firstMatch(corpo);
     return m?.group(1) ?? 'Nao foi possivel enviar o documento.';
