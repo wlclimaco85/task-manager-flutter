@@ -799,12 +799,15 @@ class _TopHorizontalLoginBar extends StatelessWidget {
           : Row(
               children: [
                 _buildBrandHeader(),
-                const Spacer(),
-                Flexible(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    child: _buildLoginForm(context, isCompact: false),
+                // Expanded+Align: o form usa todo o espaco restante (antes Spacer+Flexible davam so metade e cortavam o Acessar).
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      reverse: true,
+                      child: _buildLoginForm(context, isCompact: false),
+                    ),
                   ),
                 ),
               ],
