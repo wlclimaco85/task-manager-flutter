@@ -85,9 +85,10 @@ class _JurPrazosScreenState extends State<JurPrazosScreen> {
   }
 
   Future<void> _adiar(Map<String, dynamic> z) async {
-    final v = await jurFormulario(context, 'Adiar prazo', const [
-      JurCampo('vencimento', 'Novo vencimento', tipo: JurTipo.data, obrigatorio: true),
-      JurCampo('motivo', 'Motivo', obrigatorio: true, tipo: JurTipo.multilinha),
+    final v = await jurFormulario(context, 'Adiar prazo', [
+      JurCampo('vencimento', 'Novo vencimento',
+          tipo: JurTipo.data, obrigatorio: true, primeiraData: jurPrimeiraDataAdiar(z['vencimento'])),
+      const JurCampo('motivo', 'Motivo', obrigatorio: true, tipo: JurTipo.multilinha),
     ]);
     if (v == null || !mounted) return;
     final ok = await jurTentar(context, 'adiar prazo', () async {

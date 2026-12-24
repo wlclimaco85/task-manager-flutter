@@ -117,11 +117,25 @@ class JurCampo {
   final bool obrigatorio;
   final List<String> opcoes;
   final Object? inicial;
+
+  /// So para tipo data: menor data selecionavel no seletor.
+  final DateTime? primeiraData;
   const JurCampo(this.chave, this.rotulo,
       {this.tipo = JurTipo.texto,
       this.obrigatorio = false,
       this.opcoes = const [],
-      this.inicial});
+      this.inicial,
+      this.primeiraData});
+}
+
+/// Adiar so vale para frente: dia seguinte ao vencimento atual, e nunca antes de hoje.
+DateTime jurPrimeiraDataAdiar(Object? vencimentoAtual, {DateTime? hoje}) {
+  final h = hoje ?? DateTime.now();
+  final hojeSemHora = DateTime(h.year, h.month, h.day);
+  final atual = DateTime.tryParse('${vencimentoAtual ?? ''}');
+  if (atual == null) return hojeSemHora;
+  final aposAtual = DateTime(atual.year, atual.month, atual.day + 1);
+  return aposAtual.isAfter(hojeSemHora) ? aposAtual : hojeSemHora;
 }
 
 String jurData(Object? v) {
@@ -205,11 +219,13 @@ class _FormularioJurState extends State<_FormularioJur> {
   }
 
   Future<void> _escolherData(JurCampo c) async {
-    final atual = DateTime.tryParse(_ctrl[c.chave]!.text) ?? DateTime.now();
+    final primeira = c.primeiraData ?? DateTime(2000);
+    var atual = DateTime.tryParse(_ctrl[c.chave]!.text) ?? DateTime.now();
+    if (atual.isBefore(primeira)) atual = primeira;
     final d = await showDatePicker(
         context: context,
         initialDate: atual,
-        firstDate: DateTime(2000),
+        firstDate: primeira,
         lastDate: DateTime(2100));
     if (d != null) {
       _ctrl[c.chave]!.text =
