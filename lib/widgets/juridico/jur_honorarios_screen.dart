@@ -46,6 +46,9 @@ String jurMoeda(Object? v) {
   return '${n < 0 ? '-' : ''}R\$ $inteiro,${partes[1]}';
 }
 
+/// "1.500,00" (pt-BR, tem virgula) vira 1500.00; "1500.00" fica como esta.
+String _valorDigitado(String t) => t.contains(',') ? t.replaceAll('.', '').replaceAll(',', '.') : t;
+
 double _num(Object? v) =>
     v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 
@@ -128,7 +131,7 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
         'cliente_id': int.tryParse('${v['cliente']}'.split(' | ').first),
         'descricao': v['descricao'],
         'modalidade': v['modalidade'] ?? 'fixo',
-        'valor_total': '${v['valor_total']}'.replaceAll(',', '.'),
+        'valor_total': _valorDigitado('${v['valor_total']}'),
         if (v['parcelas'] != null) 'parcelas': v['parcelas'],
         if (v['vencimento'] != null) 'vencimento': v['vencimento'],
       });
