@@ -192,7 +192,7 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
         JurPagStatus.pago => GridColors.success,
         JurPagStatus.atrasado => GridColors.error,
         JurPagStatus.parcial => GridColors.warning,
-        JurPagStatus.aVencer => cs.primary,
+        JurPagStatus.aVencer => GridColors.info,
         JurPagStatus.cancelado => GridColors.neutral,
       };
 
@@ -277,7 +277,7 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
       card('recebido', 'Recebido', recebido, GridColors.success,
           Icons.check_circle_outline),
       card(
-          'receber', 'A receber', total - recebido, cs.primary, Icons.schedule),
+          'receber', 'A receber', total - recebido, GridColors.info, Icons.schedule),
       card(
           'atraso', 'Em atraso', atraso, GridColors.error, Icons.error_outline),
     ]);
@@ -352,7 +352,7 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
     final pagas = (h['parcelas_pagas'] as num?)?.toInt() ?? 0;
     final corBarra = st == JurPagStatus.pago
         ? GridColors.success
-        : (st == JurPagStatus.atrasado ? GridColors.error : cs.primary);
+        : (st == JurPagStatus.atrasado ? GridColors.error : GridColors.info);
     final parcelas = _parcelas[id];
     return Semantics(
       label:
