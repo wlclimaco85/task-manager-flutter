@@ -103,6 +103,33 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
     if (ok) _carregar();
   }
 
+  /// Cria o prazo ligado ao andamento. Sugestao (dias/descricao) vem do servidor e e' editavel; o vencimento e' calculado la.
+  Future<void> _criarPrazo(Map<String, dynamic> m) async {
+    final s = m['prazo_sugerido'];
+    final sug = s is Map ? s : const {};
+    final dh = '${m['data_hora'] ?? ''}';
+    final v = await jurFormulario(context, 'Criar prazo do andamento', const [
+      JurCampo('descricao', 'Descrição', obrigatorio: true),
+      JurCampo('inicio', 'Início da contagem', tipo: JurTipo.data, obrigatorio: true),
+      JurCampo('dias', 'Dias', tipo: JurTipo.numero, obrigatorio: true),
+      JurCampo('dias_uteis', 'Dias úteis', tipo: JurTipo.booleano),
+    ], valores: {
+      'descricao': sug['descricao'] ?? '${m['nome'] ?? ''}',
+      'inicio': dh.length >= 10 ? dh.substring(0, 10) : null,
+      'dias': sug['dias'],
+      'dias_uteis': sug['dias_uteis'] ?? true,
+    });
+    if (v == null || !mounted) return;
+    final ok = await jurTentar(context, 'criar prazo do andamento', () async {
+      await widget.servico.salvar('prazos', null, {
+        ...v,
+        'processo_id': widget.processoId,
+        'movimentacao_id': m['id'],
+      });
+    }, sucesso: 'Prazo criado.');
+    if (ok) _carregar();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
@@ -160,6 +187,8 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
                             subtitulo: jurData(m['data_hora']),
                             acoes: [
                               if (m['vista_em'] == null) jurAcao('Marcar como vista', Icons.visibility, () => _vista(m)),
+                              if (m['prazo_sugerido'] != null && (m['prazos'] ?? 0) == 0)
+                                jurAcao('Criar prazo', Icons.event_available, () => _criarPrazo(m)),
                             ],
                           ),
                         ),

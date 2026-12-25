@@ -6,7 +6,8 @@ import 'package:task_manager_flutter/widgets/juridico/jur_processos_screen.dart'
 class _Falso extends JuridicoService {
   final Map<String, dynamic>? processo;
   final listados = <String>[];
-  _Falso(this.processo);
+  final List<Map<String, dynamic>> movs;
+  _Falso(this.processo, {this.movs = const []});
 
   @override
   Future<Map<String, dynamic>> obter(String caminho, [Map<String, dynamic> parametros = const {}]) async {
@@ -17,7 +18,7 @@ class _Falso extends JuridicoService {
   @override
   Future<List<Map<String, dynamic>>> listar(String caminho, [Map<String, dynamic> parametros = const {}]) async {
     listados.add(caminho);
-    return [];
+    return caminho == 'processos/1/movimentacoes' ? movs : [];
   }
 }
 
@@ -51,5 +52,17 @@ void main() {
     await _abrir(t, _Falso(null));
     expect(find.byKey(const Key('jur_erro')), findsOneWidget);
     expect(find.textContaining('nao tem acesso'), findsOneWidget);
+  });
+
+  testWidgets('andamento com prazo sugerido e sem prazo oferece Criar prazo', (t) async {
+    final s = _Falso({..._base, 'anotacoes': 'x'}, movs: [
+      {'id': 7, 'nome': 'Citacao', 'data_hora': '2026-12-20T10:00:00', 'prazos': 0, 'prazo_sugerido': {'dias': 15, 'dias_uteis': true, 'descricao': 'Contestacao'}},
+      {'id': 8, 'nome': 'Intimacao', 'data_hora': '2026-12-21T10:00:00', 'prazos': 1, 'prazo_sugerido': {'dias': 15, 'dias_uteis': true, 'descricao': 'Manifestacao'}},
+      {'id': 9, 'nome': 'Juntada', 'data_hora': '2026-12-22T10:00:00', 'prazos': 0},
+    ]);
+    await _abrir(t, s);
+    await t.tap(find.text('Andamentos'));
+    await t.pumpAndSettle();
+    expect(find.text('Criar prazo'), findsOneWidget);
   });
 }
