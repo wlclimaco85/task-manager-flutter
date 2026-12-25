@@ -55,6 +55,25 @@ void main() {
     expect(jurContador(0), 'vence hoje');
   });
 
+  testWidgets('cumpre prazos em lote: so abertos marcaveis e confirma antes de cumprir', (t) async {
+    final s = _Falso([_p(1, '2026-12-20'), _p(2, '2026-12-22'), _p(3, '2026-12-25'), _p(4, '2026-12-01', situacao: 'cumprido')]);
+    await _abrir(t, s);
+    expect(find.byKey(const Key('jur_prazo_marcar_1')), findsNothing, reason: 'fora do modo selecao');
+    await t.tap(find.byKey(const Key('jur_selecionar')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('jur_prazo_marcar_4')), findsNothing, reason: 'cumprido nao e marcavel');
+    expect(t.widget<FilledButton>(find.byKey(const Key('jur_cumprir_lote'))).onPressed, isNull);
+    await t.tap(find.byKey(const Key('jur_prazo_marcar_1')));
+    await t.tap(find.byKey(const Key('jur_prazo_marcar_3')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('jur_cumprir_lote')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('jur_cumprir_lote_confirma')));
+    await t.pumpAndSettle();
+    expect(s.acoes, ['prazos/1/cumprir', 'prazos/3/cumprir']);
+    expect(find.byKey(const Key('jur_prazo_marcar_1')), findsNothing, reason: 'sai do modo selecao');
+  });
+
   testWidgets('agrupa por urgencia, filtra pelo resumo e cumpre prazo', (t) async {
     final s = _Falso([_p(1, '2026-12-20'), _p(2, '2026-12-22'), _p(3, '2026-12-25'), _p(4, '2026-12-01', situacao: 'cumprido')]);
     await _abrir(t, s);

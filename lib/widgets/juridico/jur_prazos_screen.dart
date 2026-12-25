@@ -55,6 +55,8 @@ class _JurPrazosScreenState extends State<JurPrazosScreen> {
   JurUrgencia? _filtro; // vencido | hoje | semana | cumprido (cumprido inclui perdido)
   String _busca = '';
   bool? _resumoEmail; // null: nao carregado (switch fica oculto)
+  bool _selecionando = false;
+  final Set<Object?> _marcados = {};
 
   DateTime get _hoje => (widget.agora ?? DateTime.now)();
 
@@ -101,6 +103,41 @@ class _JurPrazosScreenState extends State<JurPrazosScreen> {
       await _s.agir('prazos/${z['id']}/cumprir');
     }, sucesso: 'Prazo cumprido.');
     if (ok) await _carregar();
+  }
+
+  /// Cumpre os prazos marcados um a um; falha em um nao interrompe os demais.
+  Future<void> _cumprirLote() async {
+    final ids = _marcados.toList();
+    if (ids.isEmpty) return;
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Cumprir prazos'),
+        content: Text('Marcar ${ids.length} prazo(s) como cumprido(s)?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+          FilledButton(key: const Key('jur_cumprir_lote_confirma'), onPressed: () => Navigator.pop(c, true), child: const Text('Cumprir')),
+        ],
+      ),
+    );
+    if (confirmou != true || !mounted) return;
+    var falhas = 0;
+    for (final id in ids) {
+      try {
+        await _s.agir('prazos/$id/cumprir');
+      } catch (e, pilha) {
+        falhas++;
+        AppLogger.i.warn('Juridico: cumprir prazo $id em lote: $e\n$pilha');
+      }
+    }
+    if (!mounted) return;
+    jurAviso(context, falhas == 0 ? '${ids.length} prazo(s) cumprido(s).' : '${ids.length - falhas} cumprido(s), $falhas com falha. Tente de novo.',
+        erro: falhas > 0);
+    setState(() {
+      _selecionando = false;
+      _marcados.clear();
+    });
+    await _carregar();
   }
 
   Future<void> _adiar(Map<String, dynamic> z) async {
@@ -286,6 +323,11 @@ class _JurPrazosScreenState extends State<JurPrazosScreen> {
       child: IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(width: 4, color: encerrado ? cor.withValues(alpha: 0.35) : cor),
+          if (_selecionando && aberto)
+            Checkbox(
+                key: Key('jur_prazo_marcar_${z['id']}'),
+                value: _marcados.contains(z['id']),
+                onChanged: (v) => setState(() => v == true ? _marcados.add(z['id']) : _marcados.remove(z['id']))),
           SizedBox(
             width: 60,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -451,6 +493,23 @@ class _JurPrazosScreenState extends State<JurPrazosScreen> {
                     title: const Text('Receber resumo diário por e-mail (7h)'),
                     value: _resumoEmail!,
                     onChanged: _alternarResumoEmail),
+              if (widget.processoId == null && _prazos.any((z) => z['situacao'] == 'aberto'))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    jurAcao(_selecionando ? 'Cancelar seleção' : 'Selecionar', _selecionando ? Icons.close : Icons.checklist, () => setState(() {
+                          _selecionando = !_selecionando;
+                          _marcados.clear();
+                        }), key: const Key('jur_selecionar')),
+                    if (_selecionando)
+                      FilledButton.icon(
+                          key: const Key('jur_cumprir_lote'),
+                          style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+                          onPressed: _marcados.isEmpty ? null : _cumprirLote,
+                          icon: const Icon(Icons.check_circle_outline),
+                          label: Text('Cumprir selecionados (${_marcados.length})')),
+                  ]),
+                ),
               const SizedBox(height: 16),
               _resumo(cs),
               if (_carregando && _prazos.isEmpty)
