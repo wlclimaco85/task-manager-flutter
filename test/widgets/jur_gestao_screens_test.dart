@@ -54,4 +54,11 @@ void main() {
     final grid = await _montar(t, const JurIntimacoesScreen());
     expect(grid.headerActions!.length, 1);
   });
+
+  testWidgets('mobile mostra Novo (Intimacoes) e Enviar arquivo (Documentos) fora de AppBar', (t) async {
+    await _montar(t, const JurIntimacoesScreen());
+    expect(find.byKey(const Key('jur_nova_intimacao')), findsOneWidget);
+    await _montar(t, const JurDocumentosScreen());
+    expect(find.byType(TextButton), findsWidgets);
+  });
 }

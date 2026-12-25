@@ -64,7 +64,7 @@ Widget jurGrid({
   if (desktop) {
     return _jurDesktopGrid(key, telaNome, somenteLeitura, showAppBar, titulo, extraParams, additionalFormData, headerActions, acoes, detalhe);
   }
-  return mobile.DynamicGridDynamicScreen(
+  final grade = mobile.DynamicGridDynamicScreen(
     key: key,
     telaNome: telaNome,
     hasPermission: (_) => !somenteLeitura,
@@ -82,6 +82,15 @@ Widget jurGrid({
                 mobile_models.CustomAction(icon: a.icon, label: a.label, isVisible: a.isVisible, onPressed: a.onPressed)
             ],
   );
+  // Sem AppBar no mobile as acoes do cabecalho (ex.: Novo, Enviar arquivo) sumiam: mostra em uma barra acima da lista.
+  if (showAppBar || headerActions == null || headerActions.isEmpty) return grade;
+  return Column(children: [
+    Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Align(alignment: Alignment.centerRight, child: Wrap(spacing: 8, children: headerActions)),
+    ),
+    Expanded(child: grade),
+  ]);
 }
 
 Widget _jurDesktopGrid(Key? key, String telaNome, bool somenteLeitura, bool showAppBar, String? titulo, Map<String, dynamic>? extraParams,
