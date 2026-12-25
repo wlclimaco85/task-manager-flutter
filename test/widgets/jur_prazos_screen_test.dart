@@ -7,7 +7,15 @@ class _Falso extends JuridicoService {
   final List<Map<String, dynamic>> prazos;
   final bool falha;
   final List<String> acoes = [];
+  bool? resumo;
+  final List<bool> resumoSalvo = [];
   _Falso(this.prazos, {this.falha = false});
+
+  @override
+  Future<bool?> resumoEmail() async => resumo;
+
+  @override
+  Future<void> definirResumoEmail(bool recebe) async => resumoSalvo.add(recebe);
 
   @override
   Future<List<Map<String, dynamic>>> listar(String caminho, [Map<String, dynamic> parametros = const {}]) async {

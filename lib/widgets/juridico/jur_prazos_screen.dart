@@ -54,6 +54,7 @@ class _JurPrazosScreenState extends State<JurPrazosScreen> {
   String? _erro;
   JurUrgencia? _filtro; // vencido | hoje | semana | cumprido (cumprido inclui perdido)
   String _busca = '';
+  bool? _resumoEmail; // null: nao carregado (switch fica oculto)
 
   DateTime get _hoje => (widget.agora ?? DateTime.now)();
 
@@ -61,6 +62,24 @@ class _JurPrazosScreenState extends State<JurPrazosScreen> {
   void initState() {
     super.initState();
     _carregar();
+    if (widget.processoId == null) _carregarResumoEmail();
+  }
+
+  Future<void> _carregarResumoEmail() async {
+    try {
+      final v = await _s.resumoEmail();
+      if (mounted) setState(() => _resumoEmail = v);
+    } catch (e, pilha) {
+      AppLogger.i.warn('Juridico: preferencia do resumo por e-mail: $e\n$pilha');
+    }
+  }
+
+  Future<void> _alternarResumoEmail(bool v) async {
+    final antes = _resumoEmail;
+    setState(() => _resumoEmail = v);
+    final ok = await jurTentar(context, 'salvar preferencia do resumo', () => _s.definirResumoEmail(v),
+        sucesso: v ? 'Você vai receber o resumo diário por e-mail.' : 'Resumo diário por e-mail desligado.');
+    if (!ok && mounted) setState(() => _resumoEmail = antes);
   }
 
   Future<void> _carregar() async {
@@ -424,6 +443,14 @@ class _JurPrazosScreenState extends State<JurPrazosScreen> {
             padding: EdgeInsets.fromLTRB(estreito ? 12 : 24, 16, estreito ? 12 : 24, 72),
             children: [
               cabecalho,
+              if (_resumoEmail != null)
+                SwitchListTile(
+                    key: const Key('jur_resumo_email'),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Receber resumo diário por e-mail (7h)'),
+                    value: _resumoEmail!,
+                    onChanged: _alternarResumoEmail),
               const SizedBox(height: 16),
               _resumo(cs),
               if (_carregando && _prazos.isEmpty)

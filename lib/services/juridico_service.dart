@@ -148,6 +148,15 @@ class JuridicoService {
     return m?.group(1) ?? 'Nao foi possivel enviar o documento.';
   }
 
+  /// Preferencia do usuario logado sobre o resumo diario por e-mail (null = nao foi possivel ler).
+  Future<bool?> resumoEmail() async {
+    final d = await obter('resumo-email');
+    return d['recebe'] is bool ? d['recebe'] as bool : null;
+  }
+
+  Future<void> definirResumoEmail(bool recebe) =>
+      _dados(_rede.putRequest(_url('resumo-email'), {'recebe': recebe}), 'resumo-email');
+
   Future<Map<String, dynamic>> atualizarAjustes(Map<String, dynamic> corpo) async {
     final dados = await _dados(
         _rede.putRequest(_url('calendarios/ajustes'), corpo), 'ajustes');
