@@ -126,6 +126,21 @@ class WebParceiroDetailScreen extends StatelessWidget {
           dropdownDisplayField: 'label',
           isInForm: true,
         ),
+        const FieldConfigWindows(
+          label: 'Etapa no funil (Advocacia)',
+          fieldName: 'funil_juridico',
+          icon: Icons.filter_alt_outlined,
+          fieldType: FieldType.dropdown,
+          dropdownOptions: [
+            {'value': 'TRIAGEM', 'label': 'Triagem'},
+            {'value': 'CONTRATACAO', 'label': 'Contratação'},
+            {'value': 'EXECUTANDO', 'label': 'Executando'},
+            {'value': 'ENCERRADO', 'label': 'Encerrado'},
+          ],
+          dropdownValueField: 'value',
+          dropdownDisplayField: 'label',
+          isInForm: true,
+        ),
         FieldConfigWindows(
           label: 'Matriz',
           fieldName: 'matriz',
