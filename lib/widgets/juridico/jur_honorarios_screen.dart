@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../mobile/screens/baixa_dialog_receber.dart' as mobile_baixa;
 import '../../models/conta_receber_model.dart';
@@ -180,6 +181,78 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
     await _carregarParcelas((h['id'] as num).toInt());
   }
 
+  /// Gera a cobranca (Pix e/ou boleto) da parcela no financeiro e, se marcado, envia ao cliente por e-mail.
+  Future<void> _cobrar(Map<String, dynamic> h, Map<String, dynamic> p) async {
+    final v = await jurFormulario(context, 'Cobrar parcela ${p['numero']}', const [
+      JurCampo('tipo', 'Forma de cobrança',
+          tipo: JurTipo.opcao,
+          obrigatorio: true,
+          opcoes: ['PIX', 'BOLETO', 'BOLETO_PIX'],
+          inicial: 'PIX'),
+      JurCampo('enviar_email', 'Enviar por e-mail ao cliente',
+          tipo: JurTipo.booleano, inicial: true),
+    ]);
+    if (v == null || !mounted) return;
+    Map<String, dynamic>? r;
+    final ok = await jurTentar(context, 'cobrar parcela', () async {
+      r = await _s.agir('honorarios/${h['id']}/parcelas/${p['numero']}/cobrar',
+          {'tipo': v['tipo'], 'enviar_email': v['enviar_email'] == true});
+    });
+    if (!ok || r == null || !mounted) return;
+    await _mostrarCobranca(r!);
+  }
+
+  Future<void> _mostrarCobranca(Map<String, dynamic> r) async {
+    final c = r['cobranca'] is Map
+        ? Map<String, dynamic>.from(r['cobranca'] as Map)
+        : <String, dynamic>{};
+    String? campo(String camel, String snake) {
+      final x = c[camel] ?? c[snake];
+      return x == null || '$x'.isEmpty ? null : '$x';
+    }
+
+    final pix = campo('pixCopiaCola', 'pix_copia_cola');
+    final linha = campo('linhaDigitavel', 'linha_digitavel');
+    final link = campo('linkCobranca', 'link_cobranca');
+    final aviso = r['email_aviso'];
+    Widget codigo(String titulo, String valor, Key chave) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600)),
+            SelectableText(valor, key: chave),
+            jurAcao('Copiar', Icons.copy, () async {
+              await Clipboard.setData(ClipboardData(text: valor));
+              if (mounted) jurAviso(context, 'Copiado.');
+            }),
+          ]),
+        );
+    await showDialog<void>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Cobrança gerada'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (pix != null) codigo('Pix copia e cola', pix, const Key('jur_hon_cobranca_pix')),
+            if (linha != null) codigo('Linha digitável do boleto', linha, const Key('jur_hon_cobranca_linha')),
+            if (link != null) codigo('Link da cobrança', link, const Key('jur_hon_cobranca_link')),
+            if (pix == null && linha == null && link == null)
+              const Text('Cobrança criada, mas sem código disponível. Confira a configuração de Pix/boleto da empresa.'),
+            if (r['email_enviado'] == true)
+              const Text('E-mail enviado ao cliente.', key: Key('jur_hon_cobranca_email_ok'))
+            else if (aviso != null)
+              Text('$aviso', key: const Key('jur_hon_cobranca_email_aviso')),
+          ]),
+        ),
+        actions: [
+          FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+              onPressed: () => Navigator.pop(d),
+              child: const Text('Fechar')),
+        ],
+      ),
+    );
+  }
+
   bool _passa(Map<String, dynamic> h) {
     if (_filtro.isNotEmpty && !_filtro.contains(jurStatusHonorario(h)))
       return false;
@@ -330,6 +403,14 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
             Text('Pago em $pagoEm$parcialTxt',
                 style: const TextStyle(color: GridColors.textMuted)),
             _chip(st, cs),
+            if (pagavel)
+              OutlinedButton(
+                key: Key('jur_hon_cobrar_${h['id']}_${p['numero']}'),
+                style:
+                    OutlinedButton.styleFrom(minimumSize: const Size(44, 44)),
+                onPressed: () => _cobrar(h, p),
+                child: const Text('Cobrar'),
+              ),
             if (pagavel)
               OutlinedButton(
                 key: Key('jur_hon_pagar_${h['id']}_${p['numero']}'),

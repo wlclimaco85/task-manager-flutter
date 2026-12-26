@@ -7,6 +7,18 @@ class _Falso extends JuridicoService {
   final List<Map<String, dynamic>> honorarios;
   final bool falha;
   _Falso(this.honorarios, {this.falha = false});
+  final List<String> chamadas = [];
+  final List<Map<String, dynamic>> corpos = [];
+
+  @override
+  Future<Map<String, dynamic>> agir(String caminho, [Map<String, dynamic> corpo = const {}]) async {
+    chamadas.add(caminho);
+    corpos.add(Map<String, dynamic>.from(corpo));
+    return {
+      'cobranca': {'pixCopiaCola': '000201PIXABC'},
+      'email_enviado': true,
+    };
+  }
 
   @override
   Future<List<Map<String, dynamic>>> listar(String caminho, [Map<String, dynamic> parametros = const {}]) async {
@@ -79,6 +91,23 @@ void main() {
     expect(find.text('2/2'), findsOneWidget);
     expect(find.byKey(const Key('jur_hon_pagar_2_1')), findsNothing); // parcela paga nao tem botao
     expect(find.byKey(const Key('jur_hon_pagar_2_2')), findsOneWidget);
+  });
+
+  testWidgets('cobrar parcela aberta gera a cobranca e mostra o Pix; parcela paga nao tem Cobrar', (t) async {
+    final s = _Falso([_h(2, 'Joao', 'atrasado', pago: 500, atraso: 500)]);
+    await _abrir(t, s);
+    await t.tap(find.text('Joao'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('jur_hon_cobrar_2_1')), findsNothing);
+    await t.tap(find.byKey(const Key('jur_hon_cobrar_2_2')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('jur_form_salvar')));
+    await t.pumpAndSettle();
+    expect(s.chamadas, ['honorarios/2/parcelas/2/cobrar']);
+    expect(s.corpos.single, {'tipo': 'PIX', 'enviar_email': true});
+    expect(find.byKey(const Key('jur_hon_cobranca_pix')), findsOneWidget);
+    expect(find.text('000201PIXABC'), findsOneWidget);
+    expect(find.byKey(const Key('jur_hon_cobranca_email_ok')), findsOneWidget);
   });
 
   testWidgets('erro e vazio mostram estado claro; mobile usa a mesma tela', (t) async {
