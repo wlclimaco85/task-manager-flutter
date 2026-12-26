@@ -403,7 +403,7 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
             Text('Pago em $pagoEm$parcialTxt',
                 style: const TextStyle(color: GridColors.textMuted)),
             _chip(st, cs),
-            if (pagavel)
+            if (p['status'] == 0)
               OutlinedButton(
                 key: Key('jur_hon_cobrar_${h['id']}_${p['numero']}'),
                 style:
