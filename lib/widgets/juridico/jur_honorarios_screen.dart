@@ -5,6 +5,7 @@ import '../../mobile/screens/baixa_dialog_receber.dart' as mobile_baixa;
 import '../../models/conta_receber_model.dart';
 import '../../services/juridico_service.dart';
 import '../../services/network_caller.dart';
+import '../../services/nfse_faturar_service.dart';
 import '../../utils/api_links.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/grid_colors.dart';
@@ -57,7 +58,11 @@ double _num(Object? v) =>
 /// cards expansiveis com parcelas e a acao Registrar pagamento (baixa no Contas a Receber).
 class JurHonorariosScreen extends StatefulWidget {
   final JuridicoService? servico;
-  const JurHonorariosScreen({super.key, this.servico});
+
+  /// Listas de servicos e series de NFS-e do rascunho da parcela (injetaveis nos testes).
+  final Future<List<Map<String, dynamic>>> Function()? servicosNfse;
+  final Future<List<Map<String, dynamic>>> Function()? seriesNfse;
+  const JurHonorariosScreen({super.key, this.servico, this.servicosNfse, this.seriesNfse});
 
   @override
   State<JurHonorariosScreen> createState() => _JurHonorariosScreenState();
@@ -200,6 +205,42 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
     });
     if (!ok || r == null || !mounted) return;
     await _mostrarCobranca(r!);
+  }
+
+  /// Gera o rascunho da NFS-e da parcela (nao envia a prefeitura: o envio sai pela tela de NFS-e).
+  Future<void> _gerarNfse(Map<String, dynamic> h, Map<String, dynamic> p) async {
+    List<Map<String, dynamic>> servicos = [];
+    List<Map<String, dynamic>> series = [];
+    try {
+      servicos = await (widget.servicosNfse ?? NfseFaturarService.servicos)();
+      series = await (widget.seriesNfse ?? NfseFaturarService.series)();
+    } catch (e, st) {
+      AppLogger.i.error('NFS-e da parcela: falha ao carregar servicos/series: $e', st);
+      if (mounted) jurAviso(context, 'Não foi possível carregar serviços e séries: $e', erro: true);
+      return;
+    }
+    if (!mounted) return;
+    if (servicos.isEmpty || series.isEmpty) {
+      jurAviso(context, 'Cadastre um serviço e uma série de NFS-e antes de gerar a nota.', erro: true);
+      return;
+    }
+    String rotulo(Map<String, dynamic> m) => '${m['nome']} (#${m['id']})';
+    final porServico = {for (final m in servicos) rotulo(m): '${m['id']}'};
+    final porSerie = {for (final m in series) rotulo(m): '${m['id']}'};
+    final v = await jurFormulario(context, 'NFS-e da parcela ${p['numero']}', [
+      JurCampo('produto', 'Serviço',
+          tipo: JurTipo.opcao, obrigatorio: true, opcoes: porServico.keys.toList(), inicial: porServico.keys.first),
+      JurCampo('serie', 'Série',
+          tipo: JurTipo.opcao, obrigatorio: true, opcoes: porSerie.keys.toList(), inicial: porSerie.keys.first),
+    ]);
+    if (v == null || !mounted) return;
+    Map<String, dynamic>? r;
+    final ok = await jurTentar(context, 'gerar NFS-e da parcela', () async {
+      r = await _s.agir('honorarios/${h['id']}/parcelas/${p['numero']}/nfse',
+          {'produto_id': porServico[v['produto']], 'serie_id': porSerie[v['serie']]});
+    });
+    if (!ok || r == null || !mounted) return;
+    jurAviso(context, 'Rascunho da NFS-e #${r!['nfse_id']} gerado. Envie pela tela de NFS-e.');
   }
 
   Future<void> _mostrarCobranca(Map<String, dynamic> r) async {
@@ -410,6 +451,14 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
                     OutlinedButton.styleFrom(minimumSize: const Size(44, 44)),
                 onPressed: () => _cobrar(h, p),
                 child: const Text('Cobrar'),
+              ),
+            if (p['status'] != 2)
+              OutlinedButton(
+                key: Key('jur_hon_nfse_${h['id']}_${p['numero']}'),
+                style:
+                    OutlinedButton.styleFrom(minimumSize: const Size(44, 44)),
+                onPressed: () => _gerarNfse(h, p),
+                child: const Text('Gerar NFS-e'),
               ),
             if (pagavel)
               OutlinedButton(

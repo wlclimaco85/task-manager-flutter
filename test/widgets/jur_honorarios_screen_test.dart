@@ -14,6 +14,7 @@ class _Falso extends JuridicoService {
   Future<Map<String, dynamic>> agir(String caminho, [Map<String, dynamic> corpo = const {}]) async {
     chamadas.add(caminho);
     corpos.add(Map<String, dynamic>.from(corpo));
+    if (caminho.endsWith('/nfse')) return {'nfse_id': 77, 'status': 'CONFIRMADA'};
     return {
       'cobranca': {'pixCopiaCola': '000201PIXABC'},
       'email_enviado': true,
@@ -46,11 +47,12 @@ Map<String, dynamic> _h(int id, String cliente, String status, {double total = 1
       'status_pagamento': status,
     };
 
-Future<void> _abrir(WidgetTester t, JuridicoService s, {Size tamanho = const Size(1280, 1000)}) async {
+Future<void> _abrir(WidgetTester t, JuridicoService s,
+    {Size tamanho = const Size(1280, 1000), Future<List<Map<String, dynamic>>> Function()? servicos, Future<List<Map<String, dynamic>>> Function()? series}) async {
   await t.binding.setSurfaceSize(tamanho);
   addTearDown(() => t.binding.setSurfaceSize(null));
   await t.pumpWidget(const SizedBox());
-  await t.pumpWidget(MaterialApp(home: Scaffold(body: JurHonorariosScreen(servico: s))));
+  await t.pumpWidget(MaterialApp(home: Scaffold(body: JurHonorariosScreen(servico: s, servicosNfse: servicos, seriesNfse: series))));
   await t.pumpAndSettle();
 }
 
@@ -91,6 +93,22 @@ void main() {
     expect(find.text('2/2'), findsOneWidget);
     expect(find.byKey(const Key('jur_hon_pagar_2_1')), findsNothing); // parcela paga nao tem botao
     expect(find.byKey(const Key('jur_hon_pagar_2_2')), findsOneWidget);
+  });
+
+  testWidgets('gerar NFS-e da parcela envia servico e serie escolhidos e avisa o rascunho', (t) async {
+    final s = _Falso([_h(2, 'Joao', 'atrasado', pago: 500, atraso: 500)]);
+    await _abrir(t, s,
+        servicos: () async => [{'id': '5', 'nome': 'Honorarios'}],
+        series: () async => [{'id': '3', 'nome': 'A1'}]);
+    await t.tap(find.text('Joao'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('jur_hon_nfse_2_2')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('jur_form_salvar')));
+    await t.pumpAndSettle();
+    expect(s.chamadas, ['honorarios/2/parcelas/2/nfse']);
+    expect(s.corpos.single, {'produto_id': '5', 'serie_id': '3'});
+    expect(find.textContaining('Rascunho da NFS-e #77'), findsOneWidget);
   });
 
   testWidgets('cobrar parcela aberta gera a cobranca e mostra o Pix; parcela paga nao tem Cobrar', (t) async {
