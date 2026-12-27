@@ -9,6 +9,7 @@ import '../../utils/file_saver_compat.dart';
 import 'jur_kit.dart';
 
 export 'jur_honorarios_screen.dart';
+export 'jur_modelos_screen.dart';
 
 /// Telas de gestao do escritorio (Advocacia): casos, documentos, equipes e intimacoes.
 /// Todas usam a grid/form dinamicos padrao (dicionario de dados) via [jurGrid]; so as acoes sao daqui.

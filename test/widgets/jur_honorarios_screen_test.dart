@@ -18,6 +18,7 @@ class _Falso extends JuridicoService {
     return {
       'cobranca': {'pixCopiaCola': '000201PIXABC'},
       'email_enviado': true,
+        'whatsapp_link': 'https://wa.me/5531988887777?text=Ola',
     };
   }
 
@@ -126,6 +127,7 @@ void main() {
     expect(find.byKey(const Key('jur_hon_cobranca_pix')), findsOneWidget);
     expect(find.text('000201PIXABC'), findsOneWidget);
     expect(find.byKey(const Key('jur_hon_cobranca_email_ok')), findsOneWidget);
+    expect(find.byKey(const Key('jur_hon_cobranca_whatsapp')), findsOneWidget);
   });
 
   testWidgets('erro e vazio mostram estado claro; mobile usa a mesma tela', (t) async {

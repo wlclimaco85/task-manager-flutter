@@ -1242,6 +1242,11 @@ class MenuConfig {
             label: 'Honorários',
             icon: FontAwesomeIcons.sackDollar,
             screenIndex: 247),
+        MenuItem(
+            id: 'jur_modelos',
+            label: 'Modelos de Peça',
+            icon: FontAwesomeIcons.fileLines,
+            screenIndex: 252),
       ],
     ),
     MenuGroup(

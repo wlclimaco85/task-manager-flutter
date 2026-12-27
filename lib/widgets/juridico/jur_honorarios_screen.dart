@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../mobile/screens/baixa_dialog_receber.dart' as mobile_baixa;
 import '../../models/conta_receber_model.dart';
@@ -256,6 +257,8 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
     final linha = campo('linhaDigitavel', 'linha_digitavel');
     final link = campo('linkCobranca', 'link_cobranca');
     final aviso = r['email_aviso'];
+    final whatsapp = r['whatsapp_link'] == null || '${r['whatsapp_link']}'.isEmpty ? null : '${r['whatsapp_link']}';
+    final whatsappAviso = r['whatsapp_aviso'];
     Widget codigo(String titulo, String valor, Key chave) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -282,6 +285,10 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
               const Text('E-mail enviado ao cliente.', key: Key('jur_hon_cobranca_email_ok'))
             else if (aviso != null)
               Text('$aviso', key: const Key('jur_hon_cobranca_email_aviso')),
+            if (whatsapp != null)
+              jurAcao('Enviar por WhatsApp', Icons.chat_outlined, () => _abrirWhatsapp(whatsapp), key: const Key('jur_hon_cobranca_whatsapp'))
+            else if (whatsappAviso != null)
+              Text('$whatsappAviso', key: const Key('jur_hon_cobranca_whatsapp_aviso')),
           ]),
         ),
         actions: [
@@ -292,6 +299,20 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
         ],
       ),
     );
+  }
+
+  /// Abre o WhatsApp do proprio usuario com a mensagem pronta (link wa.me; sem provedor).
+  Future<void> _abrirWhatsapp(String link) async {
+    try {
+      final abriu = await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+      if (!abriu) throw Exception('nao abriu');
+    } catch (e, st) {
+      AppLogger.i.warn('Juridico: abrir WhatsApp da cobranca falhou: $e\n$st');
+      if (mounted) {
+        await Clipboard.setData(ClipboardData(text: link));
+        if (mounted) jurAviso(context, 'Não foi possível abrir o WhatsApp. O link foi copiado.', erro: true);
+      }
+    }
   }
 
   bool _passa(Map<String, dynamic> h) {
