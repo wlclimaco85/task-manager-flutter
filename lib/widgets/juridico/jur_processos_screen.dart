@@ -36,6 +36,7 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
   List<Map<String, dynamic>> _movs = [];
   bool _carregando = true;
   String? _erro;
+  bool? _monitor;
 
   bool get _juridico => _p.containsKey('anotacoes');
 
@@ -53,6 +54,14 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
     try {
       _p = await widget.servico.obter('processos/${widget.processoId}');
       _movs = _juridico ? await widget.servico.listar('processos/${widget.processoId}/movimentacoes') : [];
+      _monitor = null;
+      if (_juridico) {
+        try {
+          _monitor = await widget.servico.monitor(widget.processoId);
+        } catch (e, pilha) {
+          AppLogger.i.warn('Juridico: ler monitoramento do processo: $e\n$pilha');
+        }
+      }
     } catch (e, pilha) {
       AppLogger.i.warn('Juridico: detalhe do processo: $e\n$pilha');
       _erro = jurErro(e);
@@ -69,6 +78,15 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
       await widget.servico.salvar('processos', widget.processoId, {'anotacoes': v['anotacoes'] ?? ''});
     }, sucesso: 'Anotacoes salvas.');
     if (ok) _carregar();
+  }
+
+  Future<void> _alternarMonitor(bool ativo) async {
+    final anterior = _monitor;
+    setState(() => _monitor = ativo);
+    final ok = await jurTentar(context, 'monitorar processo', () async {
+      await widget.servico.definirMonitor(widget.processoId, ativo);
+    }, sucesso: ativo ? 'Monitoramento ligado.' : 'Monitoramento desligado.');
+    if (!ok && mounted) setState(() => _monitor = anterior);
   }
 
   Future<void> _arquivar() async {
@@ -163,6 +181,15 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
                         Text('Anotacoes', style: tema.textTheme.titleSmall),
                         Text('${_p['anotacoes'] ?? 'Sem anotacoes.'}'),
                         const SizedBox(height: 12),
+                        if (_monitor != null)
+                          SwitchListTile(
+                            key: const Key('jur_monitor_switch'),
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Monitorar andamentos automaticamente'),
+                            subtitle: const Text('Consulta o tribunal periodicamente e registra andamentos novos.'),
+                            value: _monitor!,
+                            onChanged: _alternarMonitor,
+                          ),
                         Wrap(spacing: 8, children: [
                           jurAcao('Editar anotacoes', Icons.edit_note, _anotar),
                           jurAcao(_p['arquivado'] == true ? 'Reativar' : 'Arquivar', Icons.archive_outlined, _arquivar),

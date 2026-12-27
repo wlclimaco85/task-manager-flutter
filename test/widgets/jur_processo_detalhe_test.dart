@@ -7,7 +7,19 @@ class _Falso extends JuridicoService {
   final Map<String, dynamic>? processo;
   final listados = <String>[];
   final List<Map<String, dynamic>> movs;
-  _Falso(this.processo, {this.movs = const []});
+  bool? monitorAtivo;
+  bool monitorFalha = false;
+  final gravados = <bool>[];
+  _Falso(this.processo, {this.movs = const [], this.monitorAtivo});
+
+  @override
+  Future<bool?> monitor(int processoId) async => monitorAtivo;
+
+  @override
+  Future<void> definirMonitor(int processoId, bool ativo) async {
+    if (monitorFalha) throw Exception('Falha ao gravar.');
+    gravados.add(ativo);
+  }
 
   @override
   Future<Map<String, dynamic>> obter(String caminho, [Map<String, dynamic> parametros = const {}]) async {
@@ -64,5 +76,28 @@ void main() {
     await t.tap(find.text('Andamentos'));
     await t.pumpAndSettle();
     expect(find.text('Criar prazo'), findsOneWidget);
+  });
+
+  testWidgets('interruptor Monitorar grava a escolha', (t) async {
+    final s = _Falso({..._base, 'anotacoes': 'x'}, monitorAtivo: false);
+    await _abrir(t, s);
+    await t.tap(find.byKey(const Key('jur_monitor_switch')));
+    await t.pumpAndSettle();
+    expect(s.gravados, [true]);
+    expect(t.widget<SwitchListTile>(find.byKey(const Key('jur_monitor_switch'))).value, isTrue);
+  });
+
+  testWidgets('falha ao gravar devolve o interruptor ao estado anterior', (t) async {
+    final s = _Falso({..._base, 'anotacoes': 'x'}, monitorAtivo: false)..monitorFalha = true;
+    await _abrir(t, s);
+    await t.tap(find.byKey(const Key('jur_monitor_switch')));
+    await t.pumpAndSettle();
+    expect(s.gravados, isEmpty);
+    expect(t.widget<SwitchListTile>(find.byKey(const Key('jur_monitor_switch'))).value, isFalse);
+  });
+
+  testWidgets('sem leitura do monitor o interruptor fica oculto', (t) async {
+    await _abrir(t, _Falso({..._base, 'anotacoes': 'x'}));
+    expect(find.byKey(const Key('jur_monitor_switch')), findsNothing);
   });
 }

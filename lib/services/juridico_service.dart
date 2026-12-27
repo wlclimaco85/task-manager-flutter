@@ -154,6 +154,15 @@ class JuridicoService {
     return d['recebe'] is bool ? d['recebe'] as bool : null;
   }
 
+  /// Monitoramento automatico do processo (null = nao foi possivel ler).
+  Future<bool?> monitor(int processoId) async {
+    final d = await obter('processos/$processoId/monitor');
+    return d['ativo'] is bool ? d['ativo'] as bool : null;
+  }
+
+  Future<void> definirMonitor(int processoId, bool ativo) =>
+      _dados(_rede.putRequest(_url('processos/$processoId/monitor'), {'ativo': ativo}), 'monitor');
+
   Future<void> definirResumoEmail(bool recebe) =>
       _dados(_rede.putRequest(_url('resumo-email'), {'recebe': recebe}), 'resumo-email');
 
