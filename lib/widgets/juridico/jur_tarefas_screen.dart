@@ -89,17 +89,24 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
     if (mounted) await _carregar();
   }
 
-  Future<void> _nova() async {
-    final dados = await jurFormulario(context, 'Nova tarefa', const [
-      JurCampo('titulo', 'Título', obrigatorio: true),
-      JurCampo('descricao', 'Descrição', tipo: JurTipo.multilinha),
-      JurCampo('vencimento', 'Vencimento', tipo: JurTipo.data),
+  Future<void> _nova({bool diligencia = false}) async {
+    final dados = await jurFormulario(context, diligencia ? 'Nova diligência' : 'Nova tarefa', [
+      const JurCampo('titulo', 'Título', obrigatorio: true),
+      const JurCampo('descricao', 'Descrição', tipo: JurTipo.multilinha),
+      const JurCampo('vencimento', 'Vencimento', tipo: JurTipo.data),
+      if (diligencia) ...const [
+        JurCampo('contato_nome', 'Correspondente / contato', obrigatorio: true),
+        JurCampo('contato_telefone', 'Telefone do contato'),
+        JurCampo('contato_email', 'E-mail do contato'),
+        JurCampo('local_diligencia', 'Local da diligência'),
+      ],
     ]);
     if (dados == null || !mounted) return;
     if (_advogado != null) dados['responsavel_id'] = _advogado;
+    if (diligencia) dados['tipo'] = 'diligencia';
     await jurTentar(context, 'criar tarefa', () async {
       await _s.salvar('tarefas', null, dados);
-    }, sucesso: 'Tarefa criada.');
+    }, sucesso: diligencia ? 'Diligência criada.' : 'Tarefa criada.');
     if (mounted) await _carregar();
   }
 
@@ -168,6 +175,13 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
                 icon: const Icon(Icons.add),
                 label: const Text('Nova tarefa'),
               ),
+              OutlinedButton.icon(
+                key: const Key('jur_kanban_diligencia'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(64, 44)),
+                onPressed: () => _nova(diligencia: true),
+                icon: const Icon(Icons.gavel),
+                label: const Text('Nova diligência'),
+              ),
               IconButton(tooltip: 'Atualizar', onPressed: _carregar, icon: const Icon(Icons.refresh)),
             ],
           ]),
@@ -223,9 +237,11 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
 
   Widget _cartao(Map<String, dynamic> t, bool largo) {
     final cartao = JurCartao(
-      icone: Icons.task_alt,
+      icone: t['tipo'] == 'diligencia' ? Icons.gavel : Icons.task_alt,
       titulo: '${t['titulo']}',
       subtitulo: [
+        if (t['tipo'] == 'diligencia') 'Diligência: ${t['contato_nome'] ?? '-'}',
+        if (t['local_diligencia'] != null) '${t['local_diligencia']}',
         if (t['vencimento'] != null) 'Vence ${jurData(t['vencimento'])}',
         if (_de == 'todos') '${t['responsavel_nome'] ?? 'Sem responsável'}',
       ].join(' · '),

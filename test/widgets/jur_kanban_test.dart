@@ -6,6 +6,7 @@ import 'package:task_manager_flutter/widgets/juridico/jur_tarefas_screen.dart';
 class _Falso extends JuridicoService {
   final consultas = <Object?>[];
   final acoes = <String>[];
+  final criadas = <Map<String, dynamic>>[];
 
   @override
   Future<List<Map<String, dynamic>>> listar(String caminho, [Map<String, dynamic> parametros = const {}]) async {
@@ -14,8 +15,15 @@ class _Falso extends JuridicoService {
     }
     consultas.add(parametros['de']);
     return [
-      {'id': 1, 'titulo': 'Peticao', 'situacao': 'aberta', 'responsavel_id': 7, 'responsavel_nome': 'Dra. Ana'}
+      {'id': 1, 'titulo': 'Peticao', 'situacao': 'aberta', 'responsavel_id': 7, 'responsavel_nome': 'Dra. Ana'},
+      {'id': 2, 'titulo': 'Protocolo', 'situacao': 'aberta', 'tipo': 'diligencia', 'contato_nome': 'Dr. Paulo', 'local_diligencia': 'Forum de Contagem'}
     ];
+  }
+
+  @override
+  Future<Map<String, dynamic>> salvar(String caminho, int? id, Map<String, dynamic> corpo) async {
+    criadas.add(corpo);
+    return {};
   }
 
   @override
@@ -26,6 +34,28 @@ class _Falso extends JuridicoService {
 }
 
 void main() {
+  testWidgets('Diligencia: cartao mostra correspondente e local; criar envia tipo e contato', (t) async {
+    await t.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final s = _Falso();
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: JurTarefasScreen(servico: s))));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Diligência: Dr. Paulo'), findsOneWidget);
+    expect(find.textContaining('Forum de Contagem'), findsOneWidget);
+
+    await t.tap(find.byKey(const Key('jur_kanban_diligencia')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('jur_campo_titulo')), 'Protocolar');
+    await t.tap(find.byKey(const Key('jur_form_salvar')));
+    await t.pumpAndSettle();
+    expect(s.criadas, isEmpty, reason: 'sem correspondente o formulario nao envia');
+
+    await t.enterText(find.byKey(const Key('jur_campo_contato_nome')), 'Dr. Paulo');
+    await t.tap(find.byKey(const Key('jur_form_salvar')));
+    await t.pumpAndSettle();
+    expect(s.criadas.single, {'titulo': 'Protocolar', 'contato_nome': 'Dr. Paulo', 'tipo': 'diligencia'});
+  });
+
   for (final largura in [390.0, 1200.0]) {
     testWidgets('Kanban $largura: visao advogado/escritorio, mover e delegar', (t) async {
       await t.binding.setSurfaceSize(Size(largura, 900));
@@ -33,7 +63,7 @@ void main() {
       final s = _Falso();
       await t.pumpWidget(MaterialApp(home: Scaffold(body: JurTarefasScreen(servico: s))));
       await t.pumpAndSettle();
-      expect(find.text('A fazer (1)'), findsOneWidget);
+      expect(find.text('A fazer (2)'), findsOneWidget);
       expect(find.text('Em andamento (0)'), findsOneWidget);
       expect(s.consultas.last, 'eu');
 
@@ -42,11 +72,11 @@ void main() {
       expect(s.consultas.last, 'todos');
       expect(find.text('Dra. Ana'), findsOneWidget);
 
-      await t.tap(find.byTooltip('Mover ou delegar'));
+      await t.tap(find.byTooltip('Mover ou delegar').first);
       await t.pumpAndSettle();
       await t.tap(find.text('Mover para Em andamento'));
       await t.pumpAndSettle();
-      await t.tap(find.byTooltip('Mover ou delegar'));
+      await t.tap(find.byTooltip('Mover ou delegar').first);
       await t.pumpAndSettle();
       await t.tap(find.text('Delegar'));
       await t.pumpAndSettle();
