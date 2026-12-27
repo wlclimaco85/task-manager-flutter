@@ -2,21 +2,41 @@ import 'package:flutter/material.dart';
 
 import '../../services/juridico_service.dart';
 import '../../utils/app_logger.dart';
+import 'jur_importar_oab_dialog.dart';
 import 'jur_kit.dart';
 import 'jur_prazos_screen.dart';
 
 /// Processos: grid/form dinamicos padrao (dicionario `jur_processo`). Toque abre o detalhe
 /// (resumo, andamentos, prazos). A secretaria ve so numero e tribunal (o servidor omite o resto).
-class JurProcessosScreen extends StatelessWidget {
+class JurProcessosScreen extends StatefulWidget {
   final JuridicoService? servico;
   const JurProcessosScreen({super.key, this.servico});
 
   @override
+  State<JurProcessosScreen> createState() => _JurProcessosScreenState();
+}
+
+class _JurProcessosScreenState extends State<JurProcessosScreen> {
+  int _versao = 0;
+
+  Future<void> _importarPorOab(JuridicoService s) async {
+    final criados = await showDialog<int>(context: context, builder: (_) => JurImportarOabDialog(servico: s));
+    if (criados != null && criados > 0 && mounted) setState(() => _versao++);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final s = servico ?? JuridicoService();
+    final s = widget.servico ?? JuridicoService();
     return jurGrid(
-      key: const ValueKey('jur_processos_grid'),
+      key: ValueKey('jur_processos_grid_$_versao'),
       telaNome: 'jur_processo',
+      headerActions: [
+        TextButton.icon(
+            key: const Key('jur_importar_oab'),
+            onPressed: () => _importarPorOab(s),
+            icon: const Icon(Icons.download_outlined),
+            label: const Text('Importar por OAB')),
+      ],
       detalhe: (item) => JurProcessoDetalheScreen(servico: s, processoId: (item['id'] as num).toInt()),
     );
   }
