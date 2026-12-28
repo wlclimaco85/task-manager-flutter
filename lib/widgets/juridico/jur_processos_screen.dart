@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/juridico_service.dart';
 import '../../utils/app_logger.dart';
+import 'jur_carteira_dialog.dart';
 import 'jur_importar_oab_dialog.dart';
 import 'jur_kit.dart';
 import 'jur_prazos_screen.dart';
@@ -24,6 +25,9 @@ class _JurProcessosScreenState extends State<JurProcessosScreen> {
     if (criados != null && criados > 0 && mounted) setState(() => _versao++);
   }
 
+  Future<void> _carteira(JuridicoService s) =>
+      showDialog<void>(context: context, builder: (_) => JurCarteiraDialog(servico: s));
+
   @override
   Widget build(BuildContext context) {
     final s = widget.servico ?? JuridicoService();
@@ -31,6 +35,11 @@ class _JurProcessosScreenState extends State<JurProcessosScreen> {
       key: ValueKey('jur_processos_grid_$_versao'),
       telaNome: 'jur_processo',
       headerActions: [
+        TextButton.icon(
+            key: const Key('jur_carteira'),
+            onPressed: () => _carteira(s),
+            icon: const Icon(Icons.bar_chart_outlined),
+            label: const Text('Carteira')),
         TextButton.icon(
             key: const Key('jur_importar_oab'),
             onPressed: () => _importarPorOab(s),
