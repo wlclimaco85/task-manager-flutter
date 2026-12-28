@@ -10,7 +10,16 @@ class _Falso extends JuridicoService {
   bool? monitorAtivo;
   bool monitorFalha = false;
   final gravados = <bool>[];
+  bool iaFalha = false;
+  final iaChamadas = <String>[];
   _Falso(this.processo, {this.movs = const [], this.monitorAtivo});
+
+  @override
+  Future<Map<String, dynamic>> agir(String caminho, [Map<String, dynamic> corpo = const {}]) async {
+    iaChamadas.add(caminho);
+    if (iaFalha) throw Exception('A IA nao esta configurada. O responsavel pelo escritorio precisa cadastrar a chave de API.');
+    return {'resumo': 'Liminar concedida ao autor.', 'aviso': 'Resumo gerado por IA, apenas para apoio de leitura.'};
+  }
 
   @override
   Future<bool?> monitor(int processoId) async => monitorAtivo;
@@ -99,5 +108,32 @@ void main() {
   testWidgets('sem leitura do monitor o interruptor fica oculto', (t) async {
     await _abrir(t, _Falso({..._base, 'anotacoes': 'x'}));
     expect(find.byKey(const Key('jur_monitor_switch')), findsNothing);
+  });
+
+  testWidgets('Resumir com IA mostra o resumo e o aviso', (t) async {
+    final s = _Falso({..._base, 'anotacoes': 'x'}, movs: [
+      {'id': 7, 'nome': 'Decisao', 'data_hora': '2026-12-20T10:00:00', 'prazos': 0},
+    ]);
+    await _abrir(t, s);
+    await t.tap(find.text('Andamentos'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Resumir com IA'));
+    await t.pumpAndSettle();
+    expect(s.iaChamadas, ['ia/movimentacoes/7/resumir']);
+    expect(find.text('Liminar concedida ao autor.'), findsOneWidget);
+    expect(find.byKey(const Key('jur_ia_aviso')), findsOneWidget);
+  });
+
+  testWidgets('IA sem chave configurada mostra o erro e nao abre o resumo', (t) async {
+    final s = _Falso({..._base, 'anotacoes': 'x'}, movs: [
+      {'id': 7, 'nome': 'Decisao', 'data_hora': '2026-12-20T10:00:00', 'prazos': 0},
+    ])..iaFalha = true;
+    await _abrir(t, s);
+    await t.tap(find.text('Andamentos'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Resumir com IA'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('jur_ia_resumo')), findsNothing);
+    expect(find.textContaining('nao esta configurada'), findsOneWidget);
   });
 }

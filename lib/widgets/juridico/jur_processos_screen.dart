@@ -25,6 +25,24 @@ class _JurProcessosScreenState extends State<JurProcessosScreen> {
     if (criados != null && criados > 0 && mounted) setState(() => _versao++);
   }
 
+  /// Cadastro da chave de IA do escritorio. Quem nao e' dono recebe a recusa do servidor.
+  Future<void> _configurarIa(JuridicoService s) async {
+    var modelo = '';
+    try {
+      modelo = '${(await s.obter('ia/config'))['modelo'] ?? ''}';
+    } catch (e, pilha) {
+      AppLogger.i.warn('Juridico: ler config de IA: $e\n$pilha');
+    }
+    if (!mounted) return;
+    final v = await jurFormulario(context, 'Configurar IA do escritório', const [
+      JurCampo('chave', 'Chave de API da Anthropic (sk-ant-...)', obrigatorio: true),
+      JurCampo('modelo', 'Modelo'),
+    ], valores: {'modelo': modelo});
+    if (v == null || !mounted) return;
+    await jurTentar(context, 'salvar config de IA', () => s.salvarConfigIa('${v['chave']}'.trim(), '${v['modelo'] ?? ''}'.trim()),
+        sucesso: 'Chave de IA salva.');
+  }
+
   Future<void> _carteira(JuridicoService s) =>
       showDialog<void>(context: context, builder: (_) => JurCarteiraDialog(servico: s));
 
@@ -35,6 +53,11 @@ class _JurProcessosScreenState extends State<JurProcessosScreen> {
       key: ValueKey('jur_processos_grid_$_versao'),
       telaNome: 'jur_processo',
       headerActions: [
+        TextButton.icon(
+            key: const Key('jur_ia_config'),
+            onPressed: () => _configurarIa(s),
+            icon: const Icon(Icons.auto_awesome_outlined),
+            label: const Text('IA')),
         TextButton.icon(
             key: const Key('jur_carteira'),
             onPressed: () => _carteira(s),
@@ -150,6 +173,33 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
     if (ok) _carregar();
   }
 
+  /// Resumo do andamento pela IA do escritorio. So o texto do andamento sai; o aviso de que pode errar sempre aparece.
+  Future<void> _resumirIa(Map<String, dynamic> m) async {
+    Map<String, dynamic>? r;
+    final ok = await jurTentar(context, 'resumir andamento com IA', () async {
+      r = await widget.servico.agir('ia/movimentacoes/${m['id']}/resumir');
+    });
+    final res = r;
+    if (!ok || res == null || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Resumo por IA'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${res['resumo'] ?? ''}', key: const Key('jur_ia_resumo')),
+          const SizedBox(height: 12),
+          Text('${res['aviso'] ?? ''}', key: const Key('jur_ia_aviso'), style: Theme.of(context).textTheme.bodySmall),
+        ]),
+        actions: [
+          TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Fechar')),
+        ],
+      ),
+    );
+  }
+
   /// Cria o prazo ligado ao andamento. Sugestao (dias/descricao) vem do servidor e e' editavel; o vencimento e' calculado la.
   Future<void> _criarPrazo(Map<String, dynamic> m) async {
     final s = m['prazo_sugerido'];
@@ -243,6 +293,7 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
                             subtitulo: jurData(m['data_hora']),
                             acoes: [
                               if (m['vista_em'] == null) jurAcao('Marcar como vista', Icons.visibility, () => _vista(m)),
+                              jurAcao('Resumir com IA', Icons.auto_awesome, () => _resumirIa(m)),
                               if (m['prazo_sugerido'] != null && (m['prazos'] ?? 0) == 0)
                                 jurAcao('Criar prazo', Icons.event_available, () => _criarPrazo(m)),
                             ],

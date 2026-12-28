@@ -85,6 +85,10 @@ class JuridicoService {
     return dados is Map ? Map<String, dynamic>.from(dados) : {};
   }
 
+  /// Chave de IA do escritorio (so o dono grava; o servidor nunca devolve a chave).
+  Future<void> salvarConfigIa(String chave, String modelo) => _dados(
+      _rede.putRequest(_url('ia/config'), {'chave': chave, if (modelo.isNotEmpty) 'modelo': modelo}), 'config ia');
+
   Future<void> excluir(String caminho, int id) =>
       _dados(_rede.deleteRequest(_url('$caminho/$id')), 'excluir $caminho');
 
