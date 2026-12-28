@@ -296,6 +296,7 @@ void main() {
       'jur_intimacoes',
       'jur_honorarios',
       'jur_modelos',
+      'jur_horas',
       'jur_portal',
     ]) {
       expect(telas, contains(id));

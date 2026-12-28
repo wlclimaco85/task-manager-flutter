@@ -1247,6 +1247,11 @@ class MenuConfig {
             label: 'Modelos de Peça',
             icon: FontAwesomeIcons.fileLines,
             screenIndex: 252),
+        MenuItem(
+            id: 'jur_horas',
+            label: 'Horas',
+            icon: FontAwesomeIcons.stopwatch,
+            screenIndex: 253),
       ],
     ),
     MenuGroup(

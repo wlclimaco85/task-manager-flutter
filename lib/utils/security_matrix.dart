@@ -74,7 +74,7 @@ enum AppScreen {
   // Modulo Transporte (MDF-e): cadastros de veiculos e motoristas
   transporteVeiculos, transporteMotoristas, transporteMdfe, transporteCte,
   // Modulo Advocacia (juridico): Radar
-  jurRadar, jurProcessos, jurPrazos, jurTarefas, jurCalendario, jurCasos, jurDocumentos, jurEquipes, jurIntimacoes, jurHonorarios, jurModelos, jurPortal,
+  jurRadar, jurProcessos, jurPrazos, jurTarefas, jurCalendario, jurCasos, jurDocumentos, jurEquipes, jurIntimacoes, jurHonorarios, jurModelos, jurHoras, jurPortal,
   // Modulo Bar e Restaurante
   barMesas, barComandas, barCaixa, barKds, barPracas, barCardapio,
   // Paridade Web/Windows/Mobile
@@ -198,6 +198,7 @@ const _escritorioScreens = {
   AppScreen.jurIntimacoes: _all,
   AppScreen.jurHonorarios: _all,
   AppScreen.jurModelos: _all,
+  AppScreen.jurHoras: _all,
   AppScreen.jurPortal: _all,
   AppScreen.regraFiscal: _all,
   AppScreen.cobrancaAutomatica: _allFinanceiro,
@@ -470,6 +471,7 @@ class SecurityMatrix {
     AppScreen.jurIntimacoes: ['jur_intimacoes', 'jurintimacoes'],
     AppScreen.jurHonorarios: ['jur_honorarios', 'jurhonorarios'],
     AppScreen.jurModelos: ['jur_modelos', 'jurmodelos'],
+    AppScreen.jurHoras: ['jur_horas', 'jurhoras'],
     AppScreen.jurPortal: ['jur_portal', 'jurportal'],
     AppScreen.regraFiscal: ['regra_fiscal', 'regrafiscal'],
     AppScreen.cobrancaAutomatica: ['cobranca_automatica', 'cobrancaautomatica'],
@@ -711,7 +713,7 @@ const Map<String, Set<AppScreen>> _moduloToScreens = {
   // Modulo licenciavel proprio (modulo_servico 'Advocacia'): so libera com a contratacao.
   'Advocacia': {
     AppScreen.jurRadar, AppScreen.jurProcessos, AppScreen.jurPrazos,
-    AppScreen.jurTarefas, AppScreen.jurCalendario, AppScreen.jurCasos, AppScreen.jurDocumentos, AppScreen.jurEquipes, AppScreen.jurIntimacoes, AppScreen.jurHonorarios, AppScreen.jurModelos,
+    AppScreen.jurTarefas, AppScreen.jurCalendario, AppScreen.jurCasos, AppScreen.jurDocumentos, AppScreen.jurEquipes, AppScreen.jurIntimacoes, AppScreen.jurHonorarios, AppScreen.jurModelos, AppScreen.jurHoras,
   },
   'Departamento Pessoal': {
     AppScreen.ponto, AppScreen.pontoWeb, AppScreen.solicitacaoAjustePonto,
@@ -1065,6 +1067,7 @@ class ModuloAccess {
     'jur_intimacoes': 'Advocacia',
     'jur_honorarios': 'Advocacia',
     'jur_modelos': 'Advocacia',
+    'jur_horas': 'Advocacia',
     'bar_mesas': 'Bar e Restaurante',
     'bar_comandas': 'Bar e Restaurante',
     'bar_caixa': 'Bar e Restaurante',

@@ -175,6 +175,7 @@ class PermissionService {
     'jur_intimacoes': 'jur_intimacoes',
     'jur_honorarios': 'jur_honorarios',
     'jur_modelos': 'jur_modelos',
+    'jur_horas': 'jur_horas',
     'jur_portal': 'jur_portal',
     'jur_webhooks': 'jur_webhooks',
     'jur_backup': 'jur_backup',
