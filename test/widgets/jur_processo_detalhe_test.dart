@@ -10,6 +10,7 @@ class _Falso extends JuridicoService {
   bool? monitorAtivo;
   bool monitorFalha = false;
   final gravados = <bool>[];
+  final salvos = <Map<String, dynamic>>[];
   bool iaFalha = false;
   final iaChamadas = <String>[];
   _Falso(this.processo, {this.movs = const [], this.monitorAtivo});
@@ -19,6 +20,12 @@ class _Falso extends JuridicoService {
     iaChamadas.add(caminho);
     if (iaFalha) throw Exception('A IA nao esta configurada. O responsavel pelo escritorio precisa cadastrar a chave de API.');
     return {'resumo': 'Liminar concedida ao autor.', 'aviso': 'Resumo gerado por IA, apenas para apoio de leitura.'};
+  }
+
+  @override
+  Future<Map<String, dynamic>> salvar(String caminho, int? id, Map<String, dynamic> corpo) async {
+    salvos.add(corpo);
+    return {};
   }
 
   @override
@@ -85,6 +92,20 @@ void main() {
     await t.tap(find.text('Andamentos'));
     await t.pumpAndSettle();
     expect(find.text('Criar prazo'), findsOneWidget);
+  });
+
+  testWidgets('Editar dados mostra valor, fase e risco e grava os tres campos', (t) async {
+    final s = _Falso({..._base, 'anotacoes': 'x', 'valor_causa': 50000, 'fase': 'recursal', 'risco': 'medio'});
+    await _abrir(t, s);
+    expect(find.textContaining(r'R$ 50.000,00'), findsOneWidget);
+    expect(find.textContaining('Fase: recursal'), findsOneWidget);
+    await t.tap(find.text('Editar dados'));
+    await t.pumpAndSettle();
+    expect(t.widget<TextFormField>(find.byKey(const Key('jur_campo_valor_causa'))).controller!.text, '50000');
+    await t.enterText(find.byKey(const Key('jur_campo_valor_causa')), '75.000,50');
+    await t.tap(find.byKey(const Key('jur_form_salvar')));
+    await t.pumpAndSettle();
+    expect(s.salvos.single, {'valor_causa': '75.000,50', 'fase': 'recursal', 'risco': 'medio'});
   });
 
   testWidgets('interruptor Monitorar grava a escolha', (t) async {

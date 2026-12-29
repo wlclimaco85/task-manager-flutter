@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/juridico_service.dart';
 import '../../utils/app_logger.dart';
+import 'jur_honorarios_screen.dart' show jurMoeda;
 import 'jur_kit.dart';
 
 /// Relatorio da carteira de processos (contagens): total, prazos vencidos/a vencer e quebras por situacao,
@@ -67,7 +68,15 @@ class _JurCarteiraDialogState extends State<JurCarteiraDialog> {
         _quebra('Por situação', d['por_situacao']),
         _quebra('Por tribunal', d['por_tribunal']),
         _quebra('Por grau', d['por_grau']),
+        _quebra('Por fase', d['por_fase']),
+        _quebra('Por risco', d['por_risco']),
         _quebra('Por responsável', d['por_responsavel']),
+        if (((d['com_valor_causa'] as num?) ?? 0) > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text('Valor total das causas: ${jurMoeda(d['valor_causa_total'])} (${d['com_valor_causa']} processo(s) com valor)',
+                key: const Key('jur_carteira_valor')),
+          ),
       ]),
     );
   }

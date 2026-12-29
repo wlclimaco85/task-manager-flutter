@@ -4,6 +4,7 @@ import '../../services/juridico_service.dart';
 import '../../utils/app_logger.dart';
 import 'jur_calculadora_dialog.dart';
 import 'jur_carteira_dialog.dart';
+import 'jur_honorarios_screen.dart' show jurMoeda;
 import 'jur_importar_oab_dialog.dart';
 import 'jur_kit.dart';
 import 'jur_prazos_screen.dart';
@@ -138,6 +139,19 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
     if (ok) _carregar();
   }
 
+  Future<void> _editarDados() async {
+    final v = await jurFormulario(context, 'Dados do processo', const [
+      JurCampo('valor_causa', 'Valor da causa (R\$)', tipo: JurTipo.numero),
+      JurCampo('fase', 'Fase', tipo: JurTipo.opcao, opcoes: ['conhecimento', 'recursal', 'execucao', 'suspenso', 'encerrado']),
+      JurCampo('risco', 'Risco', tipo: JurTipo.opcao, opcoes: ['baixo', 'medio', 'alto']),
+    ], valores: {'valor_causa': _p['valor_causa'], 'fase': _p['fase'], 'risco': _p['risco']});
+    if (v == null || !mounted) return;
+    final ok = await jurTentar(context, 'salvar dados do processo', () async {
+      await widget.servico.salvar('processos', widget.processoId, {'valor_causa': v['valor_causa'] ?? '', 'fase': v['fase'] ?? '', 'risco': v['risco'] ?? ''});
+    }, sucesso: 'Dados do processo salvos.');
+    if (ok) _carregar();
+  }
+
   Future<void> _alternarMonitor(bool ativo) async {
     final anterior = _monitor;
     setState(() => _monitor = ativo);
@@ -266,6 +280,10 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
                         Text('Anotacoes', style: tema.textTheme.titleSmall),
                         Text('${_p['anotacoes'] ?? 'Sem anotacoes.'}'),
                         const SizedBox(height: 12),
+                        Text(
+                            'Valor da causa: ${_p['valor_causa'] == null ? '-' : jurMoeda(_p['valor_causa'])}  ·  Fase: ${_p['fase'] ?? '-'}  ·  Risco: ${_p['risco'] ?? '-'}',
+                            key: const Key('jur_processo_dados_texto')),
+                        const SizedBox(height: 12),
                         if (_monitor != null)
                           SwitchListTile(
                             key: const Key('jur_monitor_switch'),
@@ -277,6 +295,7 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
                           ),
                         Wrap(spacing: 8, children: [
                           jurAcao('Editar anotacoes', Icons.edit_note, _anotar),
+                          jurAcao('Editar dados', Icons.tune, _editarDados),
                           jurAcao(_p['arquivado'] == true ? 'Reativar' : 'Arquivar', Icons.archive_outlined, _arquivar),
                         ]),
                       ],

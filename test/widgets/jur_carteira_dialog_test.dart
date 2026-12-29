@@ -20,6 +20,14 @@ class _Falso extends JuridicoService {
       'por_tribunal': [
         {'rotulo': 'TJMG', 'quantidade': 12}
       ],
+      'por_fase': [
+        {'rotulo': 'recursal', 'quantidade': 3}
+      ],
+      'por_risco': [
+        {'rotulo': 'alto', 'quantidade': 2}
+      ],
+      'com_valor_causa': 5,
+      'valor_causa_total': 150000.5,
       'por_responsavel': [
         {'rotulo': 'Sem responsavel', 'quantidade': 1}
       ],
@@ -42,6 +50,9 @@ void main() {
     expect(find.text('TJMG: 12'), findsOneWidget);
     expect(find.text('Sem responsavel: 1'), findsOneWidget);
     expect(find.text('Por grau'), findsNothing);
+    expect(find.text('recursal: 3'), findsOneWidget);
+    expect(find.text('alto: 2'), findsOneWidget);
+    expect(find.textContaining(r'R$ 150.000,50'), findsOneWidget);
   });
 
   testWidgets('erro aparece com opcao de tentar de novo', (t) async {
