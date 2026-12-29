@@ -36,7 +36,7 @@ class _JurProcessosScreenState extends State<JurProcessosScreen> {
     }
     if (!mounted) return;
     final v = await jurFormulario(context, 'Configurar IA do escritório', const [
-      JurCampo('chave', 'Chave de API da Anthropic (sk-ant-...)', obrigatorio: true),
+      JurCampo('chave', 'Chave de API da Anthropic (sk-ant-...)', obrigatorio: true, oculto: true),
       JurCampo('modelo', 'Modelo'),
     ], valores: {'modelo': modelo});
     if (v == null || !mounted) return;

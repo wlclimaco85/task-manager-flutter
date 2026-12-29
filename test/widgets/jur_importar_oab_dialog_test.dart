@@ -69,7 +69,21 @@ void main() {
     await t.pumpAndSettle();
     expect(s.ultimoImportar!['numeros'], ['0001234-71.2024.8.26.0100']);
     expect(s.ultimoImportar!['oab'], '12345');
+    expect(s.ultimoImportar!.containsKey('monitorar'), isFalse); // so manda quando o usuario marca
     expect(find.byType(JurImportarOabDialog), findsNothing);
+  });
+
+  testWidgets('marcar monitorar envia monitorar=true na importacao', (t) async {
+    final s = _Falso(_achados);
+    await _abrir(t, s);
+    await t.enterText(find.byKey(const Key('jur_oab_numero')), '12345');
+    await t.tap(find.byKey(const Key('jur_oab_buscar')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('jur_oab_monitorar')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('jur_oab_importar')));
+    await t.pumpAndSettle();
+    expect(s.ultimoImportar!['monitorar'], true);
   });
 
   testWidgets('lista truncada avisa que pode estar incompleta', (t) async {

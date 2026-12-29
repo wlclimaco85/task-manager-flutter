@@ -26,6 +26,9 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
   /// 'eu' = advogado (as minhas e as sem responsavel); 'todos' = escritorio.
   String _de = 'eu';
   int? _advogado;
+
+  /// Filtro do kanban: 'todos', 'tarefa' ou 'diligencia'.
+  String _tipo = 'todos';
   List<Map<String, dynamic>> _tarefas = [];
   List<Map<String, dynamic>> _responsaveis = [];
   bool _carregando = true;
@@ -110,6 +113,29 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
     if (mounted) await _carregar();
   }
 
+  Future<void> _editar(Map<String, dynamic> t) async {
+    final diligencia = t['tipo'] == 'diligencia';
+    final dados = await jurFormulario(context, diligencia ? 'Editar diligência' : 'Editar tarefa', [
+      const JurCampo('titulo', 'Título', obrigatorio: true),
+      const JurCampo('descricao', 'Descrição', tipo: JurTipo.multilinha),
+      const JurCampo('vencimento', 'Vencimento', tipo: JurTipo.data),
+      if (diligencia) ...const [
+        JurCampo('contato_nome', 'Correspondente / contato', obrigatorio: true),
+        JurCampo('contato_telefone', 'Telefone do contato'),
+        JurCampo('contato_email', 'E-mail do contato'),
+        JurCampo('local_diligencia', 'Local da diligência'),
+      ],
+    ], valores: {
+      for (final k in const ['titulo', 'descricao', 'vencimento', 'contato_nome', 'contato_telefone', 'contato_email', 'local_diligencia'])
+        if (t[k] != null) k: t[k],
+    });
+    if (dados == null || !mounted) return;
+    await jurTentar(context, 'editar tarefa', () async {
+      await _s.salvar('tarefas', (t['id'] as num).toInt(), dados);
+    }, sucesso: diligencia ? 'Diligência atualizada.' : 'Tarefa atualizada.');
+    if (mounted) await _carregar();
+  }
+
   Future<void> _concluir(BuildContext ctx, Map<String, dynamic> t) async {
     final ok = await jurTentar(ctx, 'concluir tarefa', () async {
       await _s.agir('tarefas/${t['id']}/situacao', {'situacao': 'concluida'});
@@ -159,6 +185,16 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
                   _carregar();
                 },
               ),
+              SegmentedButton<String>(
+                key: const Key('jur_kanban_filtro_tipo'),
+                segments: const [
+                  ButtonSegment(value: 'todos', label: Text('Todas')),
+                  ButtonSegment(value: 'tarefa', label: Text('Tarefas')),
+                  ButtonSegment(value: 'diligencia', label: Text('Diligências')),
+                ],
+                selected: {_tipo},
+                onSelectionChanged: (v) => setState(() => _tipo = v.first),
+              ),
               if (_de == 'todos' && _responsaveis.isNotEmpty)
                 DropdownButton<int?>(
                   value: _advogado,
@@ -200,7 +236,7 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
     }
     final visiveis = [
       for (final t in _tarefas)
-        if (_advogado == null || t['responsavel_id'] == _advogado) t
+        if ((_advogado == null || t['responsavel_id'] == _advogado) && (_tipo == 'todos' || (t['tipo'] ?? 'tarefa') == _tipo)) t
     ];
     return LayoutBuilder(builder: (context, c) {
       // celular: colunas empilhadas, mover pelo menu; tela larga: lado a lado com arrastar e soltar
@@ -247,8 +283,9 @@ class _JurTarefasScreenState extends State<JurTarefasScreen> {
       ].join(' · '),
       destaque: PopupMenuButton<String>(
         tooltip: 'Mover ou delegar',
-        onSelected: (v) => v == 'delegar' ? _delegar(t) : _mover(t, v),
+        onSelected: (v) => v == 'delegar' ? _delegar(t) : v == 'editar' ? _editar(t) : _mover(t, v),
         itemBuilder: (_) => [
+          PopupMenuItem(key: Key('jur_tarefa_editar_${t['id']}'), value: 'editar', child: const Text('Editar')),
           for (final e in _colunas.entries)
             if (e.key != t['situacao']) PopupMenuItem(value: e.key, child: Text('Mover para ${e.value}')),
           if (_responsaveis.isNotEmpty) const PopupMenuItem(value: 'delegar', child: Text('Delegar')),

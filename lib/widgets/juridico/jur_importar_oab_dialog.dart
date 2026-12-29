@@ -22,6 +22,7 @@ class _JurImportarOabDialogState extends State<JurImportarOabDialog> {
   final _marcados = <String>{};
   bool _ocupado = false;
   bool _truncado = false;
+  bool _monitorar = false;
 
   @override
   void dispose() {
@@ -53,7 +54,7 @@ class _JurImportarOabDialogState extends State<JurImportarOabDialog> {
     setState(() => _ocupado = true);
     var criados = 0;
     final ok = await jurTentar(context, 'importar processos por OAB', () async {
-      final r = await widget.servico.salvar('importar-oab', null, {..._corpo, 'numeros': _marcados.toList()});
+      final r = await widget.servico.salvar('importar-oab', null, {..._corpo, 'numeros': _marcados.toList(), if (_monitorar) 'monitorar': true});
       criados = (r['criados'] as num?)?.toInt() ?? 0;
       final falhas = (r['falhas'] as List? ?? []).length;
       if (mounted) {
@@ -106,6 +107,15 @@ class _JurImportarOabDialogState extends State<JurImportarOabDialog> {
                 padding: EdgeInsets.only(bottom: 8),
                 child: Text('Ha muitas comunicacoes: a lista pode estar incompleta. Busque de novo mais tarde ou use um periodo menor.',
                     key: Key('jur_oab_truncado')),
+              ),
+            if (!_ocupado && achados != null && achados.isNotEmpty)
+              CheckboxListTile(
+                key: const Key('jur_oab_monitorar'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: _monitorar,
+                onChanged: (v) => setState(() => _monitorar = v == true),
+                title: const Text('Monitorar automaticamente os processos importados'),
               ),
             if (!_ocupado && achados != null)
               for (final p in achados)

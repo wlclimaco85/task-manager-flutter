@@ -113,9 +113,13 @@ class _WebConciliacaoScreenState extends State<WebConciliacaoScreen> {
             observacao: observacao,
           );
           if (!mounted) return;
+          final dados = result['data'];
+          final aviso = result['success'] && dados is Map ? dados['aviso'] : null;
           _snack(
-              result['success'] ? 'Conciliacao realizada' : result['message'],
-              error: !result['success']);
+              !result['success']
+                  ? result['message']
+                  : (aviso is String && aviso.isNotEmpty ? aviso : 'Conciliacao realizada'),
+              error: !result['success'] || (aviso is String && aviso.isNotEmpty));
           if (result['success']) _carregarPendentes();
         },
       ),

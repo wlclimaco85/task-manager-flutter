@@ -28,7 +28,7 @@ class _Falso extends JuridicoService {
     if (caminho == 'honorarios') return honorarios;
     if (caminho.endsWith('/parcelas')) {
       return [
-        {'numero': 1, 'conta_receber_id': 11, 'valor': 500, 'data_vencimento': '2020-01-10', 'status': 1, 'data_baixa': '2020-01-09', 'valor_baixa': 500},
+        {'numero': 1, 'conta_receber_id': 11, 'valor': 500, 'data_vencimento': '2020-01-10', 'status': 1, 'data_baixa': '2020-01-09', 'valor_baixa': 500, 'tem_nfse': true},
         {'numero': 2, 'conta_receber_id': 12, 'valor': 500, 'data_vencimento': '2020-02-10', 'status': 0, 'data_baixa': null, 'valor_baixa': null},
       ];
     }
@@ -103,6 +103,7 @@ void main() {
         series: () async => [{'id': '3', 'nome': 'A1'}]);
     await t.tap(find.text('Joao'));
     await t.pumpAndSettle();
+    expect(find.byKey(const Key('jur_hon_nfse_2_1')), findsNothing); // parcela que ja tem NFS-e nao oferece gerar de novo
     await t.tap(find.byKey(const Key('jur_hon_nfse_2_2')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('jur_form_salvar')));

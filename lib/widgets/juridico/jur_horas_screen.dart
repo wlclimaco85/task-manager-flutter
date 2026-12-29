@@ -18,7 +18,7 @@ String _moeda(num v) => 'R\$ ${v.toStringAsFixed(2).replaceAll('.', ',')}';
 String _aaaaMmDd(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-/// Timesheet: horas trabalhadas por processo no mes atual. O dono ve as de todos; os demais so as proprias.
+/// Timesheet: horas trabalhadas por processo, mes a mes (abre no mes atual). O dono ve as de todos; os demais so as proprias.
 class JurHorasScreen extends StatefulWidget {
   final JuridicoService? servico;
   const JurHorasScreen({super.key, this.servico});
@@ -33,10 +33,21 @@ class _JurHorasScreenState extends State<JurHorasScreen> {
   Map<String, dynamic> _resumo = {};
   bool _carregando = true;
   String? _erro;
+  late DateTime _mes = DateTime(DateTime.now().year, DateTime.now().month, 1);
+
+  bool get _mesAtual {
+    final hoje = DateTime.now();
+    return _mes.year == hoje.year && _mes.month == hoje.month;
+  }
 
   Map<String, dynamic> get _periodo {
-    final hoje = DateTime.now();
-    return {'de': _aaaaMmDd(DateTime(hoje.year, hoje.month, 1)), 'ate': _aaaaMmDd(hoje)};
+    final ultimo = DateTime(_mes.year, _mes.month + 1, 0);
+    return {'de': _aaaaMmDd(_mes), 'ate': _aaaaMmDd(_mesAtual ? DateTime.now() : ultimo)};
+  }
+
+  void _mudarMes(int delta) {
+    setState(() => _mes = DateTime(_mes.year, _mes.month + delta, 1));
+    _carregar();
   }
 
   @override
@@ -111,7 +122,23 @@ class _JurHorasScreenState extends State<JurHorasScreen> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Mês atual', style: Theme.of(context).textTheme.titleMedium),
+          Row(children: [
+            IconButton(
+                key: const Key('jur_horas_mes_anterior'),
+                tooltip: 'Mês anterior',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                onPressed: () => _mudarMes(-1),
+                icon: const Icon(Icons.chevron_left)),
+            Expanded(
+                child: Text(_mesAtual ? 'Mês atual' : '${_mes.month.toString().padLeft(2, '0')}/${_mes.year}',
+                    key: const Key('jur_horas_mes'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)),
+            IconButton(
+                key: const Key('jur_horas_mes_seguinte'),
+                tooltip: 'Mês seguinte',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                onPressed: _mesAtual ? null : () => _mudarMes(1),
+                icon: const Icon(Icons.chevron_right)),
+          ]),
           const SizedBox(height: 8),
           Text('Total: ${jurHorasMinutos(total)}  ·  Faturável: ${jurHorasMinutos(fat)}  ·  Valor: ${_moeda(valor)}',
               key: const Key('jur_horas_resumo')),
@@ -132,7 +159,7 @@ class _JurHorasScreenState extends State<JurHorasScreen> {
         carregando: _carregando,
         erro: _erro,
         itens: _horas,
-        vazio: 'Nenhuma hora lançada neste mês.',
+        vazio: 'Nenhuma hora lançada neste período.',
         recarregar: _carregar,
         topo: [_cabecalho()],
         item: (h) => JurCartao(

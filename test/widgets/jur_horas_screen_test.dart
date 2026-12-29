@@ -7,10 +7,12 @@ class _Falso extends JuridicoService {
   final salvos = <Map<String, dynamic>>[];
   final excluidos = <String>[];
   bool falhar = false;
+  final periodos = <Map<String, dynamic>>[];
 
   @override
   Future<List<Map<String, dynamic>>> listar(String caminho, [Map<String, dynamic> parametros = const {}]) async {
     if (falhar) throw Exception('Seu perfil nao tem acesso a esta parte do modulo Advocacia.');
+    if (caminho == 'horas') periodos.add(parametros);
     if (caminho == 'processos') {
       return [
         {'id': 9, 'numero_cnj': '0001234-56.2024.8.13.0024'}
@@ -86,5 +88,24 @@ void main() {
   testWidgets('erro de listagem aparece na tela', (t) async {
     await _abrir(t, falhar: true);
     expect(find.textContaining('nao tem acesso'), findsOneWidget);
+  });
+
+  testWidgets('navegar de mes pede o periodo do mes e o proximo fica bloqueado no mes atual', (t) async {
+    final s = _Falso();
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: JurHorasScreen(servico: s))));
+    await t.pumpAndSettle();
+    final hoje = DateTime.now();
+    expect(find.text('Mês atual'), findsOneWidget);
+    expect(t.widget<IconButton>(find.byKey(const Key('jur_horas_mes_seguinte'))).onPressed, isNull);
+    await t.tap(find.byKey(const Key('jur_horas_mes_anterior')));
+    await t.pumpAndSettle();
+    final anterior = DateTime(hoje.year, hoje.month - 1, 1);
+    final ultimo = DateTime(hoje.year, hoje.month, 0);
+    String d(DateTime x) => '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+    expect(s.periodos.last, {'de': d(anterior), 'ate': d(ultimo)});
+    expect(find.text('${anterior.month.toString().padLeft(2, '0')}/${anterior.year}'), findsOneWidget);
+    await t.tap(find.byKey(const Key('jur_horas_mes_seguinte')));
+    await t.pumpAndSettle();
+    expect(find.text('Mês atual'), findsOneWidget);
   });
 }

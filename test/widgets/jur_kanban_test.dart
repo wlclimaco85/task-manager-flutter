@@ -7,6 +7,7 @@ class _Falso extends JuridicoService {
   final consultas = <Object?>[];
   final acoes = <String>[];
   final criadas = <Map<String, dynamic>>[];
+  final ids = <int?>[];
 
   @override
   Future<List<Map<String, dynamic>>> listar(String caminho, [Map<String, dynamic> parametros = const {}]) async {
@@ -23,6 +24,7 @@ class _Falso extends JuridicoService {
   @override
   Future<Map<String, dynamic>> salvar(String caminho, int? id, Map<String, dynamic> corpo) async {
     criadas.add(corpo);
+    ids.add(id);
     return {};
   }
 
@@ -57,7 +59,38 @@ void main() {
   });
 
   for (final largura in [390.0, 1200.0]) {
-    testWidgets('Kanban $largura: visao advogado/escritorio, mover e delegar', (t) async {
+    testWidgets('Diligencia: filtro por tipo e editar envia PUT com os dados do cartao', (t) async {
+    await t.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final s = _Falso();
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: JurTarefasScreen(servico: s))));
+    await t.pumpAndSettle();
+    expect(find.text('Peticao'), findsOneWidget);
+    expect(find.text('Protocolo'), findsOneWidget);
+    await t.tap(find.text('Diligências'));
+    await t.pumpAndSettle();
+    expect(find.text('Peticao'), findsNothing);
+    expect(find.text('Protocolo'), findsOneWidget);
+    await t.tap(find.text('Tarefas'));
+    await t.pumpAndSettle();
+    expect(find.text('Peticao'), findsOneWidget);
+    expect(find.text('Protocolo'), findsNothing);
+    await t.tap(find.text('Todas'));
+    await t.pumpAndSettle();
+
+    await t.tap(find.byType(PopupMenuButton<String>).last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('jur_tarefa_editar_2')));
+    await t.pumpAndSettle();
+    expect(t.widget<TextFormField>(find.byKey(const Key('jur_campo_contato_nome'))).controller!.text, 'Dr. Paulo');
+    await t.enterText(find.byKey(const Key('jur_campo_contato_nome')), 'Dra. Rita');
+    await t.tap(find.byKey(const Key('jur_form_salvar')));
+    await t.pumpAndSettle();
+    expect(s.criadas.single['contato_nome'], 'Dra. Rita');
+    expect(s.ids.single, 2);
+  });
+
+  testWidgets('Kanban $largura: visao advogado/escritorio, mover e delegar', (t) async {
       await t.binding.setSurfaceSize(Size(largura, 900));
       addTearDown(() => t.binding.setSurfaceSize(null));
       final s = _Falso();

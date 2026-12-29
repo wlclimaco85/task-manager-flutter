@@ -127,6 +127,9 @@ class JurCampo {
   final List<String> opcoes;
   final Object? inicial;
 
+  /// Campo de segredo (ex.: chave de API): o texto aparece mascarado.
+  final bool oculto;
+
   /// So para tipo data: menor data selecionavel no seletor.
   final DateTime? primeiraData;
   const JurCampo(this.chave, this.rotulo,
@@ -134,6 +137,7 @@ class JurCampo {
       this.obrigatorio = false,
       this.opcoes = const [],
       this.inicial,
+      this.oculto = false,
       this.primeiraData});
 }
 
@@ -343,6 +347,9 @@ class _FormularioJurState extends State<_FormularioJur> {
             key: Key('jur_campo_${c.chave}'),
             controller: _ctrl[c.chave],
             decoration: InputDecoration(labelText: rotulo),
+            obscureText: c.oculto,
+            enableSuggestions: !c.oculto,
+            autocorrect: !c.oculto,
             keyboardType: c.tipo == JurTipo.numero ? TextInputType.number : TextInputType.text,
             minLines: c.tipo == JurTipo.multilinha ? 3 : 1,
             maxLines: c.tipo == JurTipo.multilinha ? 6 : 1,

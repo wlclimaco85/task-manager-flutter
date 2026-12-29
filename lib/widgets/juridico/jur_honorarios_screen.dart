@@ -473,7 +473,7 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
                 onPressed: () => _cobrar(h, p),
                 child: const Text('Cobrar'),
               ),
-            if (p['status'] != 2)
+            if (p['status'] != 2 && p['tem_nfse'] != true)
               OutlinedButton(
                 key: Key('jur_hon_nfse_${h['id']}_${p['numero']}'),
                 style:
