@@ -69,3 +69,54 @@ class _ResultadoDebito extends StatelessWidget {
     );
   }
 }
+
+/// Calculadora de honorarios de exito: percentual contratado sobre o proveito economico. Informativo, calculado no servidor.
+Future<void> jurCalcularExito(BuildContext context, JuridicoService servico) async {
+  final v = await jurFormulario(context, 'Honorários de êxito', const [
+    JurCampo('proveito', 'Proveito econômico obtido (R\$)', tipo: JurTipo.numero, obrigatorio: true),
+    JurCampo('exito_percentual', 'Êxito contratado (%)', tipo: JurTipo.numero, obrigatorio: true),
+    JurCampo('honorario_fixo', 'Honorário fixo (R\$)', tipo: JurTipo.numero),
+  ]);
+  if (v == null || !context.mounted) return;
+  Map<String, dynamic>? r;
+  final ok = await jurTentar(context, 'calcular honorários de êxito', () async {
+    r = await servico.agir('calculadoras/exito', v);
+  });
+  final res = r;
+  if (!ok || res == null || !context.mounted) return;
+  AppLogger.i.info('Juridico: honorarios de exito calculados');
+  await showDialog<void>(context: context, builder: (_) => _ResultadoExito(res));
+}
+
+class _ResultadoExito extends StatelessWidget {
+  final Map<String, dynamic> r;
+  const _ResultadoExito(this.r);
+
+  Widget _linha(String rotulo, Object? valor, {bool forte = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(rotulo, style: TextStyle(fontWeight: forte ? FontWeight.w700 : FontWeight.normal)),
+          Text(_ResultadoDebito._rs(valor), style: TextStyle(fontWeight: forte ? FontWeight.w700 : FontWeight.normal)),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Êxito calculado'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _linha('Proveito econômico', r['proveito']),
+          _linha('Honorários de êxito', r['honorarios_exito'], forte: true),
+          _linha('Honorário fixo', r['honorario_fixo']),
+          _linha('Total de honorários', r['total_honorarios'], forte: true),
+          const Divider(),
+          _linha('Líquido do cliente', r['liquido_cliente']),
+          const SizedBox(height: 8),
+          Text('${r['aviso'] ?? ''}', key: const Key('jur_exito_aviso'), style: const TextStyle(fontSize: 12)),
+        ]),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fechar'))],
+    );
+  }
+}

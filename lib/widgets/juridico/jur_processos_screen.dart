@@ -66,6 +66,11 @@ class _JurProcessosScreenState extends State<JurProcessosScreen> {
             icon: const Icon(Icons.calculate_outlined),
             label: const Text('Calculadora')),
         TextButton.icon(
+            key: const Key('jur_calculadora_exito'),
+            onPressed: () => jurCalcularExito(context, s),
+            icon: const Icon(Icons.percent),
+            label: const Text('Êxito')),
+        TextButton.icon(
             key: const Key('jur_carteira'),
             onPressed: () => _carteira(s),
             icon: const Icon(Icons.bar_chart_outlined),
