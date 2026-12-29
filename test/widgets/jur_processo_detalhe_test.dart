@@ -11,6 +11,9 @@ class _Falso extends JuridicoService {
   bool monitorFalha = false;
   final gravados = <bool>[];
   final salvos = <Map<String, dynamic>>[];
+  final caminhosSalvos = <String>[];
+  final excluidos = <String>[];
+  Map<String, dynamic>? custas;
   bool iaFalha = false;
   final iaChamadas = <String>[];
   _Falso(this.processo, {this.movs = const [], this.monitorAtivo});
@@ -25,8 +28,12 @@ class _Falso extends JuridicoService {
   @override
   Future<Map<String, dynamic>> salvar(String caminho, int? id, Map<String, dynamic> corpo) async {
     salvos.add(corpo);
+    caminhosSalvos.add(caminho);
     return {};
   }
+
+  @override
+  Future<void> excluir(String caminho, int id) async => excluidos.add('$caminho/$id');
 
   @override
   Future<bool?> monitor(int processoId) async => monitorAtivo;
@@ -40,6 +47,10 @@ class _Falso extends JuridicoService {
   @override
   Future<Map<String, dynamic>> obter(String caminho, [Map<String, dynamic> parametros = const {}]) async {
     if (processo == null) throw Exception('Seu perfil nao tem acesso a esta parte do modulo Advocacia.');
+    if (caminho.endsWith('/custas')) {
+      if (custas == null) throw Exception('Seu perfil nao tem acesso a esta parte do modulo Advocacia.');
+      return custas!;
+    }
     return processo!;
   }
 
@@ -106,6 +117,41 @@ void main() {
     await t.tap(find.byKey(const Key('jur_form_salvar')));
     await t.pumpAndSettle();
     expect(s.salvos.single, {'valor_causa': '75.000,50', 'fase': 'recursal', 'risco': 'medio'});
+  });
+
+  testWidgets('Custas: mostra total, lanca e cancela so a aberta', (t) async {
+    final s = _Falso({..._base, 'anotacoes': 'x'})
+      ..custas = {
+        'total': 150,
+        'em_aberto': 100,
+        'itens': [
+          {'conta_pagar_id': 11, 'descricao': 'Custas: Guia', 'valor': 100, 'data_vencimento': '2027-03-10', 'status': 0},
+          {'conta_pagar_id': 12, 'descricao': 'Custas: Taxa', 'valor': 50, 'data_vencimento': '2027-02-10', 'status': 1},
+        ],
+      };
+    await _abrir(t, s);
+    expect(find.textContaining(r'Total: R$ 150,00'), findsOneWidget);
+    expect(find.byKey(const Key('jur_custa_cancelar_11')), findsOneWidget);
+    expect(find.byKey(const Key('jur_custa_cancelar_12')), findsNothing);
+    await t.tap(find.text('Lançar custa'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('jur_campo_descricao')), 'Guia de recolhimento');
+    await t.enterText(find.byKey(const Key('jur_campo_valor')), '1.234,56');
+    await t.tap(find.byKey(const Key('jur_form_salvar')));
+    await t.pumpAndSettle();
+    expect(s.caminhosSalvos.single, 'processos/1/custas');
+    expect(s.salvos.single, {'descricao': 'Guia de recolhimento', 'valor': '1.234,56'});
+    await t.tap(find.byKey(const Key('jur_custa_cancelar_11')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Sim'));
+    await t.pumpAndSettle();
+    expect(s.excluidos.single, 'processos/1/custas/11');
+  });
+
+  testWidgets('Custas: sem permissao financeira a secao nao aparece', (t) async {
+    await _abrir(t, _Falso({..._base, 'anotacoes': 'x'}));
+    expect(find.byKey(const Key('jur_custas_total')), findsNothing);
+    expect(find.text('Lançar custa'), findsNothing);
   });
 
   testWidgets('interruptor Monitorar grava a escolha', (t) async {

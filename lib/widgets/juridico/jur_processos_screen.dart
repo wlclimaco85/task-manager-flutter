@@ -96,6 +96,7 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
   bool _carregando = true;
   String? _erro;
   bool? _monitor;
+  Map<String, dynamic>? _custas;
 
   bool get _juridico => _p.containsKey('anotacoes');
 
@@ -114,7 +115,14 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
       _p = await widget.servico.obter('processos/${widget.processoId}');
       _movs = _juridico ? await widget.servico.listar('processos/${widget.processoId}/movimentacoes') : [];
       _monitor = null;
+      _custas = null;
       if (_juridico) {
+        try {
+          _custas = await widget.servico.obter('processos/${widget.processoId}/custas');
+        } catch (e, pilha) {
+          // sem permissao financeira (ou sem parceiro): a secao de custas simplesmente nao aparece
+          AppLogger.i.warn('Juridico: ler custas do processo: $e\n$pilha');
+        }
         try {
           _monitor = await widget.servico.monitor(widget.processoId);
         } catch (e, pilha) {
@@ -137,6 +145,52 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
       await widget.servico.salvar('processos', widget.processoId, {'anotacoes': v['anotacoes'] ?? ''});
     }, sucesso: 'Anotacoes salvas.');
     if (ok) _carregar();
+  }
+
+  Future<void> _lancarCusta() async {
+    final v = await jurFormulario(context, 'Lançar custa', const [
+      JurCampo('descricao', 'Descrição', obrigatorio: true),
+      JurCampo('valor', 'Valor (R\$)', tipo: JurTipo.numero, obrigatorio: true),
+      JurCampo('vencimento', 'Vencimento', tipo: JurTipo.data),
+    ]);
+    if (v == null || !mounted) return;
+    final ok = await jurTentar(context, 'lancar custa', () async {
+      await widget.servico.salvar('processos/${widget.processoId}/custas', null, v);
+    }, sucesso: 'Custa lançada em Contas a Pagar.');
+    if (ok) _carregar();
+  }
+
+  Future<void> _cancelarCusta(Map<String, dynamic> c) async {
+    if (!await jurConfirmar(context, 'Cancelar a custa ${c['descricao']}?') || !mounted) return;
+    final ok = await jurTentar(context, 'cancelar custa', () async {
+      await widget.servico.excluir('processos/${widget.processoId}/custas', (c['conta_pagar_id'] as num).toInt());
+    }, sucesso: 'Custa cancelada.');
+    if (ok) _carregar();
+  }
+
+  Widget _secaoCustas() {
+    final itens = (_custas!['itens'] as List? ?? []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+    const status = {0: 'Aberta', 1: 'Paga', 2: 'Cancelada', 3: 'Parcial'};
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Divider(),
+      Text('Custas processuais', style: Theme.of(context).textTheme.titleSmall),
+      Text('Total: ${jurMoeda(_custas!['total'])}  ·  Em aberto: ${jurMoeda(_custas!['em_aberto'])}', key: const Key('jur_custas_total')),
+      for (final c in itens)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('${c['descricao']}'),
+          subtitle: Text('${jurMoeda(c['valor'])} · vence ${jurData(c['data_vencimento'])} · ${status[(c['status'] as num?)?.toInt()] ?? '-'}'),
+          trailing: (c['status'] as num?)?.toInt() == 0
+              ? IconButton(
+                  key: Key('jur_custa_cancelar_${c['conta_pagar_id']}'),
+                  tooltip: 'Cancelar custa',
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  onPressed: () => _cancelarCusta(c),
+                  icon: const Icon(Icons.cancel_outlined))
+              : null,
+        ),
+      jurAcao('Lançar custa', Icons.add, _lancarCusta),
+    ]);
   }
 
   Future<void> _editarDados() async {
@@ -283,6 +337,8 @@ class _JurProcessoDetalheScreenState extends State<JurProcessoDetalheScreen> {
                         Text(
                             'Valor da causa: ${_p['valor_causa'] == null ? '-' : jurMoeda(_p['valor_causa'])}  ·  Fase: ${_p['fase'] ?? '-'}  ·  Risco: ${_p['risco'] ?? '-'}',
                             key: const Key('jur_processo_dados_texto')),
+                        const SizedBox(height: 12),
+                        if (_custas != null) _secaoCustas(),
                         const SizedBox(height: 12),
                         if (_monitor != null)
                           SwitchListTile(
