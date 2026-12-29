@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/juridico_service.dart';
@@ -95,6 +96,26 @@ class _JurModelosScreenState extends State<JurModelosScreen> {
     );
   }
 
+  /// Importa um modelo do proprio escritorio de um arquivo .docx ou .txt (campos {{campo}} do texto sao mantidos).
+  Future<void> _importar() async {
+    final ctx = context;
+    final sel = await FilePicker.pickFiles(withData: true, type: FileType.custom, allowedExtensions: const ['docx', 'txt']);
+    final arq = sel?.files.single;
+    if (arq == null || arq.bytes == null || !ctx.mounted) return;
+    final v = await jurFormulario(ctx, 'Importar modelo', [
+      JurCampo('titulo', 'Título', obrigatorio: true, inicial: arq.name.replaceAll(RegExp(r'\.(docx|txt)$', caseSensitive: false), '')),
+      const JurCampo('categoria', 'Categoria'),
+    ]);
+    if (v == null || !ctx.mounted) return;
+    final ok = await jurTentar(ctx, 'importar modelo', () async {
+      await _s.enviarDocumento(arq.name, arq.bytes!, {
+        'titulo': '${v['titulo']}',
+        if (v['categoria'] != null) 'categoria': '${v['categoria']}',
+      }, caminho: 'modelos/importar');
+    }, sucesso: 'Modelo importado.');
+    if (ok && mounted) _carregar();
+  }
+
   Future<void> _gerar(Map<String, dynamic> m) async {
     List<Map<String, dynamic>> processos = [];
     final carregou = await jurTentar(context, 'listar processos para gerar peca', () async {
@@ -146,6 +167,17 @@ class _JurModelosScreenState extends State<JurModelosScreen> {
               style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Fechar')),
+          OutlinedButton(
+            key: const Key('jur_modelo_gerar_pdf'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 44)),
+            onPressed: () async {
+              final salvou = await jurTentar(ctx, 'gerar PDF do modelo', () async {
+                await _s.agir('modelos/$modeloId/gerar-documento', {'processo_id': processoId, 'formato': 'pdf'});
+              }, sucesso: 'PDF gerado em Documentos Jurídicos.');
+              if (salvou && ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Salvar como PDF'),
+          ),
           FilledButton(
             key: const Key('jur_modelo_gerar_doc'),
             style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
@@ -179,6 +211,12 @@ class _JurModelosScreenState extends State<JurModelosScreen> {
                   onPressed: () => _salvar(null),
                   icon: const Icon(Icons.add),
                   label: const Text('Novo modelo')),
+              OutlinedButton.icon(
+                  key: const Key('jur_modelo_importar'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(64, 44)),
+                  onPressed: _importar,
+                  icon: const Icon(Icons.upload_file),
+                  label: const Text('Importar modelo')),
               OutlinedButton.icon(
                   key: const Key('jur_modelo_campos'),
                   style: OutlinedButton.styleFrom(minimumSize: const Size(64, 44)),

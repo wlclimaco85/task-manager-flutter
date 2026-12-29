@@ -96,8 +96,9 @@ class JuridicoService {
       _dados(_rede.deleteRequest(_url(caminho)), 'excluir $caminho');
 
   /// Envia um documento (multipart, limite de 10 MB no servidor). [campos]: titulo, clienteJuridicoId, processoId...
-  Future<void> enviarDocumento(String nome, List<int> bytes, Map<String, String> campos) async {
-    final req = http.MultipartRequest('POST', Uri.parse(_url('documentos')));
+  /// [caminho] troca o destino do multipart (ex.: 'modelos/importar' envia o arquivo de um modelo de peca).
+  Future<void> enviarDocumento(String nome, List<int> bytes, Map<String, String> campos, {String caminho = 'documentos'}) async {
+    final req = http.MultipartRequest('POST', Uri.parse(_url(caminho)));
     req.headers.addAll(TenantContext.headers..remove('Content-Type'));
     req.fields.addAll(campos);
     req.files.add(http.MultipartFile.fromBytes('arquivo', bytes, filename: nome));

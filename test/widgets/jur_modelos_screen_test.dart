@@ -70,6 +70,22 @@ void main() {
     expect(s.acoes, ['modelos/3/gerar 9', 'modelos/3/gerar-documento 9']);
   });
 
+  testWidgets('previa oferece salvar como PDF (formato pdf) e a tela oferece importar modelo', (t) async {
+    final s = await _abrir(t);
+    expect(find.byKey(const Key('jur_modelo_importar')), findsOneWidget);
+    await t.tap(find.byKey(const Key('jur_modelo_gerar_3')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('jur_campo_processo')));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('0001234-56').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('jur_form_salvar')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('jur_modelo_gerar_pdf')));
+    await t.pumpAndSettle();
+    expect(s.acoes, ['modelos/3/gerar 9', 'modelos/3/gerar-documento 9pdf']);
+  });
+
   testWidgets('novo modelo envia titulo e conteudo', (t) async {
     final s = await _abrir(t);
     await t.tap(find.byKey(const Key('jur_modelo_novo')));
