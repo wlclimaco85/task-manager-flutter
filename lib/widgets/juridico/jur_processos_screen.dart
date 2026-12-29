@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/juridico_service.dart';
 import '../../utils/app_logger.dart';
+import 'jur_calculadora_dialog.dart';
 import 'jur_carteira_dialog.dart';
 import 'jur_importar_oab_dialog.dart';
 import 'jur_kit.dart';
@@ -58,6 +59,11 @@ class _JurProcessosScreenState extends State<JurProcessosScreen> {
             onPressed: () => _configurarIa(s),
             icon: const Icon(Icons.auto_awesome_outlined),
             label: const Text('IA')),
+        TextButton.icon(
+            key: const Key('jur_calculadora'),
+            onPressed: () => jurCalcularDebito(context, s),
+            icon: const Icon(Icons.calculate_outlined),
+            label: const Text('Calculadora')),
         TextButton.icon(
             key: const Key('jur_carteira'),
             onPressed: () => _carteira(s),
