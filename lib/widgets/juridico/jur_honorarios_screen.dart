@@ -213,8 +213,14 @@ class _JurHonorariosScreenState extends State<JurHonorariosScreen> {
     List<Map<String, dynamic>> servicos = [];
     List<Map<String, dynamic>> series = [];
     try {
-      servicos = await (widget.servicosNfse ?? NfseFaturarService.servicos)();
-      series = await (widget.seriesNfse ?? NfseFaturarService.series)();
+      if (widget.servicosNfse != null || widget.seriesNfse != null) {
+        servicos = await (widget.servicosNfse ?? NfseFaturarService.servicos)();
+        series = await (widget.seriesNfse ?? NfseFaturarService.series)();
+      } else {
+        final o = await _s.obter('honorarios/nfse-opcoes');
+        servicos = (o['servicos'] as List? ?? []).whereType<Map>().map(Map<String, dynamic>.from).toList();
+        series = (o['series'] as List? ?? []).whereType<Map>().map(Map<String, dynamic>.from).toList();
+      }
     } catch (e, st) {
       AppLogger.i.error('NFS-e da parcela: falha ao carregar servicos/series: $e', st);
       if (mounted) jurAviso(context, 'Não foi possível carregar serviços e séries: $e', erro: true);
